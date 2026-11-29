@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const navigation = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
+  { href: "/collections", label: "Collections" },
   { href: "/size-guide", label: "Size guide" },
 ];
 
@@ -14,6 +15,7 @@ function isCurrentPage(href: string, pathname: string | null): boolean {
   if (href === "/shop") {
     return Boolean(pathname && (pathname === "/shop" || pathname.startsWith("/products/")));
   }
+  if (href === "/collections") return Boolean(pathname?.startsWith("/collections"));
   if (href === "/size-guide") return Boolean(pathname?.startsWith("/size-guide"));
   return false;
 }

@@ -25,3 +25,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Cinematic storefront runtime
+
+- Lenis 1.3.29: Copyright (c) 2024 darkroom.engineering; MIT license, retained in the distributed package. Source: https://github.com/darkroomengineering/lenis.
+- GSAP 3.15.1: Copyright Webflow; Standard No Charge license (not MIT), retained in the distributed package: https://gsap.com/community/standard-license/. This storefront uses the permitted website/application integration. See ADR 0007.
