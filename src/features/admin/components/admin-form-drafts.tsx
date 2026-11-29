@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 export type AdminDraftField = Readonly<{
@@ -13,8 +13,8 @@ const DraftContext = createContext<Map<string, readonly AdminDraftField[]> | nul
 
 /** Protected-layout memory only; nothing is written to browser storage or shared caches. */
 export function AdminFormDraftProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const drafts = useRef(new Map<string, readonly AdminDraftField[]>());
-  return <DraftContext.Provider value={drafts.current}>{children}</DraftContext.Provider>;
+  const [drafts] = useState(() => new Map<string, readonly AdminDraftField[]>());
+  return <DraftContext.Provider value={drafts}>{children}</DraftContext.Provider>;
 }
 
 export function useAdminFormDraft(draftKey: string) {
