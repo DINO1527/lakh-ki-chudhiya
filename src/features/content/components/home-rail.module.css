@@ -1,0 +1,112 @@
+.frame {
+  --rail-gap: clamp(1rem, 2.5vw, 2rem);
+  position: relative;
+  min-width: 0;
+}
+.viewport {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  margin-inline: calc(-1 * var(--home-gutter));
+  padding: 0.5rem var(--home-gutter) 1.4rem;
+}
+.viewport::-webkit-scrollbar {
+  display: none;
+}
+.viewport:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.track,
+.segment {
+  display: flex;
+  gap: var(--rail-gap);
+  width: max-content;
+}
+.segment {
+  flex: none;
+}
+.item {
+  flex: 0 0 clamp(17rem, 27vw, 26rem);
+  width: clamp(17rem, 27vw, 26rem);
+  min-width: 0;
+}
+.item > * {
+  height: 100%;
+}
+.item > a {
+  height: 100%;
+}
+.viewport:not([data-loop-ready="true"]) [data-rail-copy] {
+  display: none;
+}
+.frame[data-rail-kind="offers"] .item {
+  width: clamp(22rem, 44vw, 42rem);
+  flex-basis: clamp(22rem, 44vw, 42rem);
+}
+.navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding-top: 1rem;
+}
+.navigation > span {
+  font-size: 0.6rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.navigation > div {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.navigation button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.navigation button span {
+  height: 6px;
+  width: 6px;
+  background: currentColor;
+  opacity: 0.28;
+  border-radius: 10px;
+  transition:
+    width 0.45s,
+    opacity 0.45s;
+}
+.navigation button[aria-pressed="true"] span {
+  width: 26px;
+  opacity: 1;
+}
+.navigation button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0;
+}
+@media (max-width: 56rem) {
+  .item {
+    width: min(78vw, 25rem);
+    flex-basis: min(78vw, 25rem);
+  }
+  .frame[data-rail-kind="offers"] .item {
+    width: min(84vw, 29rem);
+    flex-basis: min(84vw, 29rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation button span {
+    transition: none;
+  }
+}
+
+.frame:has(.viewport[data-loop-ready="false"]) .navigation {
+  display: none;
+}

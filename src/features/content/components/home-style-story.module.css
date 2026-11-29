@@ -1,0 +1,147 @@
+.section {
+  --editorial-surface: #fcfcfd;
+  --editorial-ink: #500d1b;
+  position: relative;
+  isolation: isolate;
+  min-height: 52rem;
+  padding: var(--home-section-space) var(--home-gutter) 4rem;
+  overflow: clip;
+  background: radial-gradient(
+    ellipse at 55% 48%,
+    #fff 0%,
+    var(--editorial-surface) 72%,
+    #f1f1f4 100%
+  );
+  color: var(--editorial-ink);
+}
+.vectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.copy {
+  position: relative;
+  z-index: 2;
+  width: 45%;
+  max-width: 38rem;
+}
+.eyebrow {
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  font-weight: 600;
+  color: #765360;
+}
+.copy h2 {
+  padding-bottom: 0.12em;
+  font: 400 clamp(2.8rem, 4.6vw, 5rem) / 1.04 var(--font-display);
+  letter-spacing: -0.045em;
+  margin: 1.3rem 0;
+  color: inherit;
+}
+.intro {
+  max-width: 42ch;
+  font-size: 0.88rem;
+  line-height: 1.9;
+  color: #765360;
+}
+.guidance {
+  margin-top: 2rem;
+}
+.guidance > a {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.2rem 0;
+  border-top: 1px solid #500d1b25;
+  text-decoration: none;
+  min-height: 44px;
+}
+.guidance > a > svg {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+}
+.guidance > a > svg:last-child {
+  margin-left: auto;
+}
+.guidance h3 {
+  color: inherit;
+  font: 400 1.5rem/1.2 var(--font-display);
+  margin: 0 0 0.5rem;
+}
+.guidance p {
+  max-width: 38ch;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  color: #765360;
+  margin: 0;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1rem 1.4rem;
+  min-height: 44px;
+  border-radius: 99px;
+  background: var(--editorial-ink);
+  color: white;
+  text-decoration: none;
+  font-size: 0.75rem;
+  margin-top: 1.3rem;
+}
+.caption {
+  color: #765360;
+  font-size: 0.45rem;
+  letter-spacing: 0.13em;
+  line-height: 1.8;
+  margin: 2rem 0 0;
+}
+.art {
+  position: absolute;
+  z-index: 1;
+  inset: -4rem -14vw -4rem auto;
+  width: 74vw;
+  transform-origin: 60% 75%;
+  pointer-events: none;
+}
+.art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+  filter: drop-shadow(-0.9rem 0.7rem 1.2rem #2a0d1226);
+}
+@media (max-width: 56rem) {
+  .section {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .copy {
+    width: 100%;
+    max-width: 38rem;
+  }
+  .copy h2 {
+    font-size: clamp(2.8rem, 9vw, 4.6rem);
+  }
+  .intro {
+    font-size: 0.84rem;
+  }
+  .art {
+    position: relative;
+    inset: auto;
+    width: 140%;
+    height: 105vw;
+    max-height: 42rem;
+    margin: 0 -35% -2rem -5%;
+    mask-image: linear-gradient(to bottom, transparent, #000 10%);
+  }
+  .art img {
+    object-position: left 30%;
+  }
+  .caption {
+    margin: 1.5rem 0 0;
+  }
+}
