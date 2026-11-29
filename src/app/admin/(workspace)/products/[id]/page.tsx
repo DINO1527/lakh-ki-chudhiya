@@ -1,7 +1,10 @@
+import { AdminPersistedForm } from "@/features/admin/components/admin-persisted-form";
+import { AdminFormNavigation } from "@/features/admin/components/admin-section-tabs";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowUpDown,
   Barcode,
   BadgePercent,
@@ -37,15 +40,10 @@ import {
   publishProductImage,
   unpublishProductImage,
   saveProductVariant,
-  saveProductVariantAndContinue,
-  setProductCollections,
   setProductCollectionsAndContinue,
   updateProductImage,
-  updateProductImageAndFinish,
-  updateProduct,
   updateProductAndContinue,
   uploadProductImage,
-  uploadProductImageAndFinish,
 } from "@/features/admin/server/product-actions";
 import { requireStaff } from "@/features/admin/server/access";
 import { logAdminQueryFailure } from "@/features/admin/server/action-logger";
@@ -298,6 +296,7 @@ export default async function AdminProductEditorPage({
             </form>
           ) : null}
           <Link className="admin-button admin-button--quiet" href="/admin/products">
+            <ArrowLeft aria-hidden="true" size={16} />
             Back to products
           </Link>
         </div>
@@ -329,7 +328,7 @@ export default async function AdminProductEditorPage({
             id="product-details-heading"
             title="Product details"
           />
-          <form action={updateProduct} className="admin-form">
+          <AdminPersistedForm action={updateProductAndContinue} className="admin-form">
             <input name="product_id" type="hidden" value={id} />
             <div className="admin-form__row">
               <label className="admin-field">
@@ -463,27 +462,8 @@ export default async function AdminProductEditorPage({
                 </small>
               </span>
             </label>
-            <div className="admin-form__actions">
-              <ConfirmButton
-                className="admin-button admin-button--primary"
-                formAction={updateProduct}
-                message="Save these product details? If you changed the display order, products between the old and new positions will move to keep the catalogue in a clear order."
-                submitClassName="admin-button admin-button--primary"
-                submitLabel="Save details"
-              >
-                Save details
-              </ConfirmButton>
-              <ConfirmButton
-                className="admin-button admin-button--secondary"
-                formAction={updateProductAndContinue}
-                message="Save these product details and continue to collection assignments?"
-                submitClassName="admin-button admin-button--primary"
-                submitLabel="Save and continue"
-              >
-                Save and continue
-              </ConfirmButton>
-            </div>
-          </form>
+            <AdminFormNavigation />
+          </AdminPersistedForm>
         </section>
 
         <section
@@ -503,45 +483,36 @@ export default async function AdminProductEditorPage({
                   ? `${selectedCollectionIds.size} collection${selectedCollectionIds.size === 1 ? "" : "s"} selected`
                   : "This product is not assigned to a collection."}
               </p>
-              <AdminDialog
-                description="Choose where this product appears in the storefront."
-                title="Collections"
-                triggerLabel="Edit assignments"
+              <AdminPersistedForm
+                draftKey="collections"
+                action={setProductCollectionsAndContinue}
+                className="admin-form"
               >
-                <form action={setProductCollections} className="admin-form">
-                  <input name="product_id" type="hidden" value={id} />
-                  <div className="admin-checkbox-list">
-                    {collections.map((collection) => (
-                      <label className="admin-checkbox" key={collection.id}>
-                        <input
-                          defaultChecked={selectedCollectionIds.has(collection.id)}
-                          name="collection_ids"
-                          type="checkbox"
-                          value={collection.id}
-                        />
-                        <span>
-                          {collection.name}
-                          <small>{collection.status}</small>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                  <div className="admin-form__actions">
-                    <AdminSubmitButton formAction={setProductCollections}>
-                      Save assignments
-                    </AdminSubmitButton>
-                    <AdminSubmitButton
-                      className="admin-button admin-button--secondary"
-                      formAction={setProductCollectionsAndContinue}
-                    >
-                      Save and continue
-                    </AdminSubmitButton>
-                  </div>
-                </form>
-              </AdminDialog>
+                <input name="product_id" type="hidden" value={id} />
+                <div className="admin-checkbox-list">
+                  {collections.map((collection) => (
+                    <label className="admin-checkbox" key={collection.id}>
+                      <input
+                        defaultChecked={selectedCollectionIds.has(collection.id)}
+                        name="collection_ids"
+                        type="checkbox"
+                        value={collection.id}
+                      />
+                      <span>
+                        {collection.name}
+                        <small>{collection.status}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <AdminFormNavigation />
+              </AdminPersistedForm>
             </div>
           ) : (
-            <p className="admin-muted">Create a collection before assigning this product.</p>
+            <>
+              <p className="admin-muted">Create a collection before assigning this product.</p>
+              <AdminFormNavigation submit={false} />
+            </>
           )}
         </section>
 
@@ -596,17 +567,9 @@ export default async function AdminProductEditorPage({
                       <input name="product_id" type="hidden" value={id} />
                       <input name="variant_id" type="hidden" value={variant.id} />
                       <VariantFields variant={variant} />
-                      <div className="admin-form__actions">
-                        <AdminSubmitButton formAction={saveProductVariant}>
-                          Save size and price
-                        </AdminSubmitButton>
-                        <AdminSubmitButton
-                          className="admin-button admin-button--secondary"
-                          formAction={saveProductVariantAndContinue}
-                        >
-                          Save and continue
-                        </AdminSubmitButton>
-                      </div>
+                      <AdminSubmitButton formAction={saveProductVariant}>
+                        Save size and price
+                      </AdminSubmitButton>
                     </form>
                   </AdminDialog>
                 </article>
@@ -627,17 +590,9 @@ export default async function AdminProductEditorPage({
               <input name="product_id" type="hidden" value={id} />
               <input name="variant_id" type="hidden" value="" />
               <VariantFields />
-              <div className="admin-form__actions">
-                <AdminSubmitButton formAction={saveProductVariant}>
-                  Add size and price
-                </AdminSubmitButton>
-                <AdminSubmitButton
-                  className="admin-button admin-button--secondary"
-                  formAction={saveProductVariantAndContinue}
-                >
-                  Save and continue
-                </AdminSubmitButton>
-              </div>
+              <AdminSubmitButton formAction={saveProductVariant}>
+                Add size and price
+              </AdminSubmitButton>
             </form>
           </AdminDialog>
         </section>
@@ -688,18 +643,13 @@ export default async function AdminProductEditorPage({
                   type="number"
                 />
               </label>
-              <div className="admin-form__actions">
-                <AdminSubmitButton formAction={uploadProductImage} pendingLabel="Uploading…">
-                  Upload photo
-                </AdminSubmitButton>
-                <AdminSubmitButton
-                  className="admin-button admin-button--secondary"
-                  formAction={uploadProductImageAndFinish}
-                  pendingLabel="Uploading…"
-                >
-                  Upload and finish
-                </AdminSubmitButton>
-              </div>
+              <AdminSubmitButton
+                icon="upload"
+                formAction={uploadProductImage}
+                pendingLabel="Uploading…"
+              >
+                Upload photo
+              </AdminSubmitButton>
             </form>
           </AdminDialog>
           {media.length ? (
@@ -753,17 +703,9 @@ export default async function AdminProductEditorPage({
                             type="number"
                           />
                         </label>
-                        <div className="admin-form__actions">
-                          <AdminSubmitButton formAction={updateProductImage}>
-                            Save photo details
-                          </AdminSubmitButton>
-                          <AdminSubmitButton
-                            className="admin-button admin-button--secondary"
-                            formAction={updateProductImageAndFinish}
-                          >
-                            Save and finish
-                          </AdminSubmitButton>
-                        </div>
+                        <AdminSubmitButton formAction={updateProductImage}>
+                          Save photo details
+                        </AdminSubmitButton>
                       </form>
                     </AdminDialog>
                     <StatusBadge>{item.status}</StatusBadge>

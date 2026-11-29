@@ -7520,6 +7520,103 @@ main {
   outline: none;
 }
 
+.admin-product-section-panel[hidden] {
+  display: none;
+}
+
+.admin-record-summary,
+.admin-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.admin-record-summary {
+  border-bottom: 1px solid var(--admin-line);
+}
+
+.admin-record-actions .admin-collection__order {
+  flex: 1 1 18rem;
+}
+
+.admin-record-actions form {
+  margin: 0;
+}
+
+.admin-step-actions {
+  margin-top: 1rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--admin-line);
+}
+
+.admin-creation-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.admin-creation-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  white-space: nowrap;
+  color: var(--admin-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.admin-creation-steps li[aria-current="step"] {
+  color: white;
+  background: var(--admin-accent);
+  border-radius: 0.6rem;
+}
+
+.admin-step-actions .admin-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.admin-record-summary > form {
+  margin-left: auto;
+}
+
+@media (max-width: 480px) {
+  .admin-step-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-step-actions > :only-child {
+    grid-column: 1 / -1;
+  }
+  .admin-record-summary > form {
+    margin-left: 0;
+    width: 100%;
+  }
+  .admin-record-summary > form > .admin-button {
+    width: 100%;
+  }
+}
+
+.admin-collection > .admin-section-nav,
+.admin-offer-card > .admin-section-nav {
+  margin: 1rem;
+  max-width: calc(100% - 2rem);
+}
+
+.admin-collection > .admin-product-section-panel,
+.admin-offer-card > .admin-product-section-panel {
+  padding: 1rem;
+}
+
 .admin-product-section-panel:focus-visible {
   border-radius: 0.75rem;
   outline: 3px solid var(--color-focus);

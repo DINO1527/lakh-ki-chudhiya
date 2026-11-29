@@ -170,6 +170,14 @@ export type Database = {
         created_at: string;
         updated_at: string;
       }>;
+      admin_media_cleanup: TableDefinition<
+        {
+          storage_path: string;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       staff_members: TableDefinition<{
         user_id: string;
         role: "owner" | "staff";

@@ -79,7 +79,7 @@ export async function createProduct(formData: FormData): Promise<never> {
     redirect(`/admin/products/new?error=${errorType}`);
   }
   revalidatePath("/admin/products");
-  redirect(`/admin/products/${data.id}?created=1&section=product-details`);
+  redirect(`/admin/products/${data.id}?created=1&section=product-collections`);
 }
 
 export async function updateProduct(formData: FormData): Promise<never> {
@@ -87,13 +87,18 @@ export async function updateProduct(formData: FormData): Promise<never> {
 }
 
 export async function updateProductAndContinue(formData: FormData): Promise<never> {
-  return saveProductDetails(formData, "product-details", "product-collections");
+  const next = formData.get("next_section");
+  return saveProductDetails(
+    formData,
+    "product-details",
+    next === "product-variants" || next === "product-images" ? next : "product-collections",
+  );
 }
 
 async function saveProductDetails(
   formData: FormData,
   currentSection: "product-details",
-  nextSection: "product-details" | "product-collections",
+  nextSection: "product-details" | "product-collections" | "product-variants" | "product-images",
 ): Promise<never> {
   const productId = formData.get("product_id");
   const title = formText(formData, "title", 160);
@@ -256,12 +261,15 @@ export async function setProductCollections(formData: FormData): Promise<never> 
 }
 
 export async function setProductCollectionsAndContinue(formData: FormData): Promise<never> {
-  return setProductCollectionsForm(formData, "product-variants");
+  return setProductCollectionsForm(
+    formData,
+    formData.get("next_section") === "product-images" ? "product-images" : "product-variants",
+  );
 }
 
 async function setProductCollectionsForm(
   formData: FormData,
-  nextSection: "product-collections" | "product-variants",
+  nextSection: "product-collections" | "product-variants" | "product-images",
 ): Promise<never> {
   const productId = formData.get("product_id");
   const rawIds = formData.getAll("collection_ids");
