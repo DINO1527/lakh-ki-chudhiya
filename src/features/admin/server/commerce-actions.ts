@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { adminRecordResultHref } from "../domain/admin-workspace-location";
 import { requireStaff } from "./access";
+import { cleanUpAdminMedia } from "./media-cleanup";
+import { deleteAdminCatalogueRecord } from "./catalogue-deletion";
 import { logAdminActionFailure } from "./action-logger";
 import { formText, positiveInteger, validUuid } from "./form-values";
 import { detectImageMime } from "./media-validation";
@@ -63,7 +66,7 @@ export async function saveOffer(formData: FormData): Promise<never> {
     (endsAtInput !== "" && !endsAt) ||
     (startsAt !== null && endsAt !== null && new Date(endsAt) <= new Date(startsAt))
   ) {
-    redirect(offerActionUrl(returnOfferId, "error", "invalid"));
+    redirect(offerActionUrl(returnOfferId, "error", "invalid", formData));
   }
 
   const { supabase } = await requireStaff();
@@ -78,10 +81,10 @@ export async function saveOffer(formData: FormData): Promise<never> {
         targetType === "product" ? "products" : "collections",
         targetResult.error.code,
       );
-      redirect(offerActionUrl(returnOfferId, "error", "target_check"));
+      redirect(offerActionUrl(returnOfferId, "error", "target_check", formData));
     }
     if (targetResult.data?.status !== "published")
-      redirect(offerActionUrl(returnOfferId, "error", "target_required"));
+      redirect(offerActionUrl(returnOfferId, "error", "target_required", formData));
   }
   const { data: savedOfferId, error } = await supabase.rpc("save_offer", {
     p_offer_id: offerId,
@@ -104,12 +107,12 @@ export async function saveOffer(formData: FormData): Promise<never> {
           : error?.code === "22023"
             ? "invalid"
             : "save";
-    redirect(offerActionUrl(returnOfferId, "error", errorCode));
+    redirect(offerActionUrl(returnOfferId, "error", errorCode, formData));
   }
   revalidatePath("/admin/offers");
   revalidatePath("/cart");
   revalidatePath("/checkout");
-  redirect(offerResultUrl(savedOfferId, offerId === null ? "created" : "saved", "1"));
+  redirect(offerResultUrl(savedOfferId, offerId === null ? "created" : "saved", "1", formData));
 }
 
 export async function toggleOfferPublication(formData: FormData): Promise<never> {
@@ -196,6 +199,13 @@ function offerListLocation(
   }
   const rawOfferId = formData.get("offer_id");
   if (typeof rawOfferId === "string" && validUuid(rawOfferId)) query.set("offer", rawOfferId);
+  if (
+    formData.get("return_view") === "edit" &&
+    typeof rawOfferId === "string" &&
+    validUuid(rawOfferId)
+  ) {
+    return adminRecordResultHref("offers", rawOfferId, resultKey, result, formData);
+  }
   query.set(resultKey, result);
   return `/admin/offers?${query.toString()}`;
 }
@@ -212,7 +222,7 @@ export async function uploadOfferBanner(formData: FormData): Promise<never> {
     file.size === 0 ||
     file.size > MAX_OFFER_BANNER_BYTES
   ) {
-    redirect(offerActionUrl(returnOfferId, "error", "banner_invalid"));
+    redirect(offerActionUrl(returnOfferId, "error", "banner_invalid", formData));
   }
 
   const { supabase } = await requireStaff();
@@ -223,14 +233,14 @@ export async function uploadOfferBanner(formData: FormData): Promise<never> {
     .maybeSingle();
   if (offerError || !offer) {
     if (offerError) logAdminActionFailure("uploadOfferBanner.offer", "offers", offerError.code);
-    redirect(offerResultUrl(offerId, "error", "banner_invalid"));
+    redirect(offerResultUrl(offerId, "error", "banner_invalid", formData));
   }
-  if (offer.is_enabled) redirect(offerResultUrl(offerId, "error", "banner_active"));
+  if (offer.is_enabled) redirect(offerResultUrl(offerId, "error", "banner_active", formData));
 
   const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const detected = detectImageMime(signature);
   if (!detected || detected !== file.type) {
-    redirect(offerResultUrl(offerId, "error", "banner_invalid"));
+    redirect(offerResultUrl(offerId, "error", "banner_invalid", formData));
   }
 
   const { count, error: countError } = await supabase
@@ -241,7 +251,7 @@ export async function uploadOfferBanner(formData: FormData): Promise<never> {
   if (countError || (count ?? 0) > 0) {
     if (countError)
       logAdminActionFailure("uploadOfferBanner.count", "offer_media", countError.code);
-    redirect(offerResultUrl(offerId, "error", "banner_exists"));
+    redirect(offerResultUrl(offerId, "error", "banner_exists", formData));
   }
 
   const extension = detected === "image/jpeg" ? "jpg" : detected.split("/")[1];
@@ -251,13 +261,14 @@ export async function uploadOfferBanner(formData: FormData): Promise<never> {
     .upload(storagePath, file, { contentType: detected, upsert: false, cacheControl: "3600" });
   if (uploadError) {
     logAdminActionFailure("uploadOfferBanner.storage", "product-media", uploadError.name);
-    redirect(offerResultUrl(offerId, "error", "banner_upload"));
+    redirect(offerResultUrl(offerId, "error", "banner_upload", formData));
   }
 
   const { error: metadataError } = await supabase.from("offer_media").insert({
     offer_id: offerId,
     storage_path: storagePath,
     alt_text: altText,
+    status: "draft",
   });
   if (metadataError) {
     logAdminActionFailure("uploadOfferBanner.metadata", "offer_media", metadataError.code);
@@ -266,11 +277,11 @@ export async function uploadOfferBanner(formData: FormData): Promise<never> {
       .remove([storagePath]);
     if (cleanupError)
       logAdminActionFailure("uploadOfferBanner.cleanup", "product-media", cleanupError.name);
-    redirect(offerResultUrl(offerId, "error", "banner_upload"));
+    redirect(offerResultUrl(offerId, "error", "banner_upload", formData));
   }
 
   revalidateOfferPages();
-  redirect(offerResultUrl(offerId, "banner", "uploaded"));
+  redirect(offerResultUrl(offerId, "banner", "uploaded", formData));
 }
 
 export async function updateOfferBanner(formData: FormData): Promise<never> {
@@ -290,17 +301,17 @@ export async function updateOfferBanner(formData: FormData): Promise<never> {
     .maybeSingle();
   if (error || !data) {
     logAdminActionFailure("updateOfferBanner", "offer_media", error?.code);
-    redirect(offerResultUrl(offerId, "error", "banner_save"));
+    redirect(offerResultUrl(offerId, "error", "banner_save", formData));
   }
   revalidateOfferPages();
-  redirect(offerResultUrl(offerId, "banner", "updated"));
+  redirect(offerResultUrl(offerId, "banner", "updated", formData));
 }
 
 export async function publishOfferBanner(formData: FormData): Promise<never> {
   const offerId = formText(formData, "offer_id", 36);
   const mediaId = formText(formData, "media_id", 36);
   if (!validUuid(offerId) || !validUuid(mediaId)) {
-    redirect(offerActionUrl(offerId, "error", "banner_invalid"));
+    redirect(offerActionUrl(offerId, "error", "banner_invalid", formData));
   }
   const { supabase } = await requireStaff();
   const { data, error } = await supabase
@@ -313,10 +324,10 @@ export async function publishOfferBanner(formData: FormData): Promise<never> {
     .maybeSingle();
   if (error || !data) {
     if (error) logAdminActionFailure("publishOfferBanner", "offer_media", error.code);
-    redirect(offerResultUrl(offerId, "error", "banner_publish"));
+    redirect(offerResultUrl(offerId, "error", "banner_publish", formData));
   }
   revalidateOfferPages();
-  redirect(offerResultUrl(offerId, "banner", "published"));
+  redirect(offerResultUrl(offerId, "banner", "published", formData));
 }
 
 export async function replaceOfferBanner(formData: FormData): Promise<never> {
@@ -343,7 +354,6 @@ export async function replaceOfferBanner(formData: FormData): Promise<never> {
     if (offerError) logAdminActionFailure("replaceOfferBanner.offer", "offers", offerError.code);
     redirect(offerResultUrl(offerId, "error", "missing_record", formData));
   }
-  if (offer.is_enabled) redirect(offerResultUrl(offerId, "error", "banner_active", formData));
 
   const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const detected = detectImageMime(signature);
@@ -388,12 +398,8 @@ export async function replaceOfferBanner(formData: FormData): Promise<never> {
   }
 
   revalidateOfferPages();
-  if (oldPaths?.length) {
-    const { error: cleanupError } = await supabase.storage.from("product-media").remove(oldPaths);
-    if (cleanupError) {
-      logAdminActionFailure("replaceOfferBanner.old_storage", "product-media", cleanupError.name);
-      redirect(offerResultUrl(offerId, "banner", "cleanup_pending", formData));
-    }
+  if (!(await cleanUpAdminMedia(supabase, oldPaths ?? []))) {
+    redirect(offerResultUrl(offerId, "banner", "cleanup_pending", formData));
   }
   redirect(offerResultUrl(offerId, "banner", "replaced", formData));
 }
@@ -431,11 +437,8 @@ export async function deleteOfferBanner(formData: FormData): Promise<never> {
     );
   }
   revalidateOfferPages();
-  const { error: cleanupError } = await supabase.storage
-    .from("product-media")
-    .remove([storagePath]);
-  if (cleanupError) {
-    logAdminActionFailure("deleteOfferBanner.storage", "product-media", cleanupError.name);
+  const cleanupComplete = await cleanUpAdminMedia(supabase, [storagePath]);
+  if (!cleanupComplete) {
     redirect(offerResultUrl(offerId, "error", "storage_cleanup", formData));
   }
   redirect(offerResultUrl(offerId, "banner", "deleted", formData));
@@ -446,32 +449,23 @@ export async function deleteOffer(formData: FormData): Promise<never> {
   if (!validUuid(offerId)) redirect("/admin/offers?error=invalid");
 
   const { supabase } = await requireStaff();
-  const { data: storagePaths, error } = await supabase.rpc("delete_offer", {
-    p_offer_id: offerId,
-  });
-  if (error) {
-    logAdminActionFailure("deleteOffer", "offers", error.code);
+  const result = await deleteAdminCatalogueRecord(supabase, "offer", offerId);
+  if (result.status === "failed") {
+    logAdminActionFailure("deleteOffer", "offers", result.code);
+    const reason =
+      result.code === "42883" || result.code === "PGRST202" ? "database_update" : "offer_delete";
     redirect(
-      offerListResultUrl(
-        formData,
-        "error",
-        error.code === "42883" || error.code === "PGRST202" ? "database_update" : "offer_delete",
-      ),
+      formData.get("return_view") === "edit"
+        ? offerResultUrl(offerId, "error", reason, formData)
+        : offerListResultUrl(formData, "error", reason),
     );
   }
-
   revalidateOfferPages();
-  if (storagePaths?.length) {
-    const { error: cleanupError } = await supabase.storage
-      .from("product-media")
-      .remove(storagePaths);
-    if (cleanupError) {
-      logAdminActionFailure("deleteOffer.storage", "product-media", cleanupError.name);
-      redirect(offerListResultUrl(formData, "error", "storage_cleanup"));
-    }
-  }
-
-  redirect(offerListResultUrl(formData, "deleted", "1"));
+  redirect(
+    result.status === "cleanup_pending"
+      ? offerListResultUrl(formData, "error", "storage_cleanup")
+      : offerListResultUrl(formData, "deleted", "1"),
+  );
 }
 
 function offerActionUrl(
@@ -482,7 +476,7 @@ function offerActionUrl(
 ): string {
   return validUuid(offerId)
     ? offerResultUrl(offerId, parameter, value, formData)
-    : "/admin/offers?" + parameter + "=" + encodeURIComponent(value);
+    : "/admin/offers/new?" + parameter + "=" + encodeURIComponent(value);
 }
 
 function offerResultUrl(
@@ -491,14 +485,7 @@ function offerResultUrl(
   value: string,
   formData?: FormData,
 ): string {
-  const query = new URLSearchParams({ offer: offerId, [parameter]: value });
-  if (formData) {
-    const search = formText(formData, "return_q", 64);
-    const page = formText(formData, "return_page", 5);
-    if (search) query.set("q", search);
-    if (page && /^[0-9]{1,5}$/.test(page) && Number(page) > 1) query.set("page", page);
-  }
-  return "/admin/offers?" + query.toString() + "#offer-" + offerId;
+  return adminRecordResultHref("offers", offerId, parameter, value, formData);
 }
 
 function offerListResultUrl(formData: FormData, key: string, value: string): string {

@@ -19,6 +19,7 @@ export function ConfirmButton({
   submitClassName = "admin-button admin-button--danger",
   submitLabel = "Confirm",
   submitPendingLabel = "Working…",
+  formId,
 }: Readonly<{
   children: ReactNode;
   message: string;
@@ -33,6 +34,7 @@ export function ConfirmButton({
   submitClassName?: string;
   submitLabel?: ReactNode;
   submitPendingLabel?: string;
+  formId?: string;
 }>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -81,11 +83,14 @@ export function ConfirmButton({
               onClick={() => dialogRef.current?.close()}
               type="button"
             >
+              <X aria-hidden="true" size={16} />
               Cancel
             </button>
             <AdminSubmitButton
               className={submitClassName}
               formAction={formAction}
+              form={formId}
+              icon={submitClassName.includes("danger") ? "delete" : "confirm"}
               pendingLabel={submitPendingLabel}
             >
               {submitLabel}

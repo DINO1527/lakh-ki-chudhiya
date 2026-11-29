@@ -1,8 +1,10 @@
 "use client";
+import { AdminFormNavigation } from "@/features/admin/components/admin-section-tabs";
+import { AdminPersistedForm } from "@/features/admin/components/admin-persisted-form";
+import { useAdminFormDraft } from "@/features/admin/components/admin-form-drafts";
 
 import { useRef, useState, type ChangeEvent } from "react";
 import { saveOffer } from "@/features/admin/server/commerce-actions";
-import { AdminSubmitButton } from "@/features/admin/components/admin-submit-button";
 
 type OfferTargetType = "product" | "collection";
 type OfferTarget = { id: string; label: string; isPublished?: boolean };
@@ -36,8 +38,15 @@ export function OfferForm({
   returnSearch?: string;
   returnPage?: number;
 }>) {
-  const [targetType, setTargetType] = useState<OfferTargetType>(offer?.targetType ?? "product");
-  const [targetId, setTargetId] = useState(offer?.targetId ?? "");
+  const { fields } = useAdminFormDraft("offer");
+  const draftType = fields?.find((field) => field.name === "target_type")?.value;
+  const draftTarget = fields?.find((field) => field.name === "target_id")?.value;
+  const [targetType, setTargetType] = useState<OfferTargetType>(
+    draftType === "product" || draftType === "collection"
+      ? draftType
+      : (offer?.targetType ?? "product"),
+  );
+  const [targetId, setTargetId] = useState(draftTarget ?? offer?.targetId ?? "");
   const [isEnabled, setIsEnabled] = useState(offer?.isEnabled ?? false);
   const startsAtRef = useRef<HTMLInputElement>(null);
   const endsAtRef = useRef<HTMLInputElement>(null);
@@ -76,126 +85,134 @@ export function OfferForm({
   }
 
   return (
-    <form action={saveOffer} className="admin-form offer-form">
+    <AdminPersistedForm draftKey="offer" action={saveOffer} className="admin-form offer-form">
       <input name="offer_id" type="hidden" value={offer?.id ?? ""} />
       <input name="return_q" type="hidden" value={returnSearch} />
       {returnPage ? <input name="return_page" type="hidden" value={returnPage} /> : null}
-      <p className="admin-eyebrow">1 · Name the offer and choose what it applies to</p>
-      <label className="admin-field">
-        <span>Offer name</span>
-        <input
-          defaultValue={offer?.name ?? ""}
-          maxLength={120}
-          minLength={1}
-          name="name"
-          required
-        />
-      </label>
-      <div className="admin-form__row">
+
+      <div className="admin-form">
+        <p className="admin-eyebrow">1 · Name the offer and choose what it applies to</p>
         <label className="admin-field">
-          <span>Offer applies to</span>
-          <select
-            name="target_type"
-            onChange={(event) => {
-              const nextType = event.target.value as OfferTargetType;
-              setTargetType(nextType);
-              setTargetId("");
-              setIsEnabled(enableRef.current?.checked ?? false);
-              updateEnableValidity(nextType, "", enableRef.current?.checked ?? false);
-            }}
+          <span>Offer name</span>
+          <input
+            defaultValue={offer?.name ?? ""}
+            maxLength={120}
+            minLength={1}
+            name="name"
             required
-            value={targetType}
-          >
-            <option value="product">One product</option>
-            <option value="collection">A collection</option>
-          </select>
+          />
         </label>
-        <label className="admin-field">
-          <span>{targetType === "product" ? "Product" : "Collection"}</span>
-          <select
-            key={`${targetType}-${offer?.targetId ?? "new"}`}
-            name="target_id"
-            onChange={(event) => {
-              const nextTargetId = event.target.value;
-              setTargetId(nextTargetId);
-              updateEnableValidity(targetType, nextTargetId, enableRef.current?.checked ?? false);
-            }}
-            required
-            value={targetId}
-          >
-            <option disabled value="">
-              Choose a target
-            </option>
-            {targets.map((target) => (
-              <option key={target.id} value={target.id}>
-                {target.label}
+        <div className="admin-form__row">
+          <label className="admin-field">
+            <span>Offer applies to</span>
+            <select
+              name="target_type"
+              onChange={(event) => {
+                const nextType = event.target.value as OfferTargetType;
+                setTargetType(nextType);
+                setTargetId("");
+                setIsEnabled(enableRef.current?.checked ?? false);
+                updateEnableValidity(nextType, "", enableRef.current?.checked ?? false);
+              }}
+              required
+              value={targetType}
+            >
+              <option value="product">One product</option>
+              <option value="collection">A collection</option>
+            </select>
+          </label>
+          <label className="admin-field">
+            <span>{targetType === "product" ? "Product" : "Collection"}</span>
+            <select
+              key={`${targetType}-${offer?.targetId ?? "new"}`}
+              name="target_id"
+              onChange={(event) => {
+                const nextTargetId = event.target.value;
+                setTargetId(nextTargetId);
+                updateEnableValidity(targetType, nextTargetId, enableRef.current?.checked ?? false);
+              }}
+              required
+              value={targetId}
+            >
+              <option disabled value="">
+                Choose a target
               </option>
-            ))}
-          </select>
-        </label>
+              {targets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {target.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
-      <p className="admin-eyebrow">2 · Set the discount rule</p>
-      <div className="admin-form__row">
-        <label className="admin-field">
-          <span>Minimum complete sets</span>
-          <input
-            defaultValue={offer?.minimumSets ?? undefined}
-            max="1000"
-            min="1"
-            name="minimum_sets"
-            placeholder="3"
-            required
-            type="number"
-          />
-          <small>
-            For a collection offer, quantities from that collection are combined in one order.
-          </small>
-        </label>
-        <label className="admin-field">
-          <span>Discount percent</span>
-          <input
-            defaultValue={offer ? formatPercent(offer.discountBasisPoints ?? 0) : undefined}
-            max="100"
-            min="0.01"
-            name="discount_percent"
-            placeholder="10"
-            required
-            step="0.01"
-            type="number"
-          />
-        </label>
+      <div className="admin-form">
+        <p className="admin-eyebrow">2 · Set the discount rule</p>
+        <div className="admin-form__row">
+          <label className="admin-field">
+            <span>Minimum complete sets</span>
+            <input
+              defaultValue={offer?.minimumSets ?? undefined}
+              max="1000"
+              min="1"
+              name="minimum_sets"
+              placeholder="3"
+              required
+              type="number"
+            />
+            <small>
+              For a collection offer, quantities from that collection are combined in one order.
+            </small>
+          </label>
+          <label className="admin-field">
+            <span>Discount percent</span>
+            <input
+              defaultValue={offer ? formatPercent(offer.discountBasisPoints ?? 0) : undefined}
+              max="100"
+              min="0.01"
+              name="discount_percent"
+              placeholder="10"
+              required
+              step="0.01"
+              type="number"
+            />
+          </label>
+        </div>
       </div>
-      <p className="admin-eyebrow">3 · Choose when it is available</p>
-      <p className="admin-muted">
-        Leave the start blank to begin immediately and the end blank for no expiry. Entered times
-        use Colombo time.
-      </p>
-      <div className="admin-form__row">
-        <label className="admin-field">
-          <span>
-            Starts in Colombo time <small>Optional</small>
-          </span>
-          <input
-            defaultValue={offer?.startsAt ?? ""}
-            name="starts_at"
-            onChange={validateSchedule}
-            ref={startsAtRef}
-            type="datetime-local"
-          />
-        </label>
-        <label className="admin-field">
-          <span>
-            Ends in Colombo time <small>Optional</small>
-          </span>
-          <input
-            defaultValue={offer?.endsAt ?? ""}
-            name="ends_at"
-            onChange={validateSchedule}
-            ref={endsAtRef}
-            type="datetime-local"
-          />
-        </label>
+      <div className="admin-form">
+        <p className="admin-eyebrow">3 · Choose when it is available</p>
+        <p className="admin-muted">
+          Leave the start blank to begin immediately and the end blank for no expiry. Entered times
+          use Colombo time.
+        </p>
+        <div className="admin-form__row">
+          <label className="admin-field">
+            <span>
+              Starts in Colombo time <small>Optional</small>
+            </span>
+            <input
+              defaultValue={offer?.startsAt ?? ""}
+              name="starts_at"
+              onChange={validateSchedule}
+              ref={startsAtRef}
+              type="datetime-local"
+            />
+          </label>
+          <label className="admin-field">
+            <span>
+              Ends in Colombo time <small>Optional</small>
+            </span>
+            <input
+              defaultValue={offer?.endsAt ?? ""}
+              name="ends_at"
+              onChange={validateSchedule}
+              ref={endsAtRef}
+              type="datetime-local"
+            />
+          </label>
+        </div>
       </div>
+
       {showEnableToggle ? (
         <label className="admin-checkbox">
           <input
@@ -225,16 +242,14 @@ export function OfferForm({
       ) : offer?.isEnabled ? (
         <input name="is_enabled" type="hidden" value="on" />
       ) : null}
-      <AdminSubmitButton
-        className="admin-button admin-button--secondary"
-        disabled={!targets.length}
-      >
-        {offer ? "Save offer changes" : "Create offer"}
-      </AdminSubmitButton>
+      <AdminFormNavigation
+        nextSection="offer-banner"
+        previousHref={offer ? undefined : "/admin/offers"}
+      />
       {!targets.length ? (
         <p className="admin-muted">Create a {targetType} before you can attach an offer to it.</p>
       ) : null}
-    </form>
+    </AdminPersistedForm>
   );
 }
 

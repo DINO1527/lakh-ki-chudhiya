@@ -77,9 +77,9 @@ begin
   function_definition := lower(pg_catalog.pg_get_functiondef(
     'public.replace_offer_banner(uuid, text, text)'::regprocedure
   ));
-  if function_definition not like '%disable the offer before replacing%'
-    or function_definition not like '%''draft''%' then
-    raise exception 'Offer banner replacement must require a disabled offer and create a draft';
+  if function_definition not like '%for update%'
+    or function_definition not like '%next_status%' then
+    raise exception 'Offer banner replacement must lock and preserve publication';
   end if;
 
   function_definition := lower(pg_catalog.pg_get_functiondef(

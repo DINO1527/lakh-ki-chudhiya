@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { adminRecordResultHref } from "../domain/admin-workspace-location";
 import { requireStaff } from "./access";
+import { cleanUpAdminMedia } from "./media-cleanup";
+import { deleteAdminCatalogueRecord } from "./catalogue-deletion";
 import { logAdminActionFailure } from "./action-logger";
 import { formText, validUuid } from "./form-values";
 import { detectImageMime } from "./media-validation";
@@ -28,6 +31,8 @@ export async function saveCollection(formData: FormData): Promise<never> {
 
   if (
     !name ||
+    slugInput === null ||
+    slug.length > 100 ||
     !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ||
     description === null ||
     (status !== "draft" && status !== "published" && status !== "archived") ||
@@ -36,8 +41,8 @@ export async function saveCollection(formData: FormData): Promise<never> {
   ) {
     redirect(
       existingCollectionId
-        ? collectionResultUrl(existingCollectionId, "error", "invalid")
-        : "/admin/collections?error=invalid",
+        ? collectionResultUrl(existingCollectionId, "error", "invalid", formData)
+        : "/admin/collections/new?error=invalid",
     );
   }
 
@@ -51,7 +56,14 @@ export async function saveCollection(formData: FormData): Promise<never> {
       .maybeSingle();
     if (detailsError || !details) {
       logAdminActionFailure("saveCollection.details", "collections", detailsError?.code);
-      redirect(collectionResultUrl(existingCollectionId, "error", "save"));
+      redirect(
+        collectionResultUrl(
+          existingCollectionId,
+          "error",
+          detailsError?.code === "23505" ? "duplicate" : "save",
+          formData,
+        ),
+      );
     }
 
     const { error: publishError } = await supabase.rpc("publish_collection", {
@@ -59,11 +71,11 @@ export async function saveCollection(formData: FormData): Promise<never> {
     });
     if (publishError) {
       logAdminActionFailure("saveCollection.publish", "collections", publishError.code);
-      redirect(collectionResultUrl(existingCollectionId, "error", "image_required"));
+      redirect(collectionResultUrl(existingCollectionId, "error", "image_required", formData));
     }
 
     revalidateCollectionPages();
-    redirect(collectionResultUrl(existingCollectionId, "saved", "1"));
+    redirect(collectionResultUrl(existingCollectionId, "saved", "1", formData));
   }
 
   if (!existingCollectionId) {
@@ -74,11 +86,13 @@ export async function saveCollection(formData: FormData): Promise<never> {
     });
     if (error || !createdId) {
       logAdminActionFailure("saveCollection.create", "collections", error?.code);
-      redirect("/admin/collections?error=save");
+      redirect(
+        `/admin/collections/new?error=${error?.code === "PGRST202" ? "database_update" : error?.code === "23505" ? "duplicate" : "save"}`,
+      );
     }
 
     revalidateCollectionPages();
-    redirect(`/admin/collections?created=${createdId}#collection-${createdId}`);
+    redirect(`/admin/collections/${createdId}?created=${createdId}&section=collection-photos`);
   }
 
   const { data: updated, error } = await supabase
@@ -89,10 +103,17 @@ export async function saveCollection(formData: FormData): Promise<never> {
     .maybeSingle();
   if (error || !updated) {
     logAdminActionFailure("saveCollection.update", "collections", error?.code);
-    redirect(collectionResultUrl(existingCollectionId, "error", "save"));
+    redirect(
+      collectionResultUrl(
+        existingCollectionId,
+        "error",
+        error?.code === "23505" ? "duplicate" : "save",
+        formData,
+      ),
+    );
   }
   revalidateCollectionPages();
-  redirect(collectionResultUrl(existingCollectionId, "saved", "1"));
+  redirect(collectionResultUrl(existingCollectionId, "saved", "1", formData));
 }
 
 export async function toggleCollectionPublication(formData: FormData): Promise<never> {
@@ -166,6 +187,9 @@ function collectionListLocation(
     query.set("page", rawPage);
   }
   if (collectionId) query.set("open", collectionId);
+  if (formData.get("return_view") === "edit" && collectionId) {
+    return adminRecordResultHref("collections", collectionId, resultKey, result, formData);
+  }
   query.set(resultKey, result);
   return collectionId
     ? `/admin/collections?${query.toString()}#collection-${collectionId}`
@@ -188,7 +212,7 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
   ) {
     redirect(
       returnCollectionId
-        ? collectionResultUrl(returnCollectionId, "error", "image")
+        ? collectionResultUrl(returnCollectionId, "error", "image", formData)
         : "/admin/collections?error=image",
     );
   }
@@ -198,7 +222,7 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
   const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const detected = detectImageMime(signature);
   if (!detected || detected !== file.type) {
-    redirect(collectionResultUrl(collectionId, "error", "image"));
+    redirect(collectionResultUrl(collectionId, "error", "image", formData));
   }
 
   const { data: collection, error: collectionError } = await supabase
@@ -213,7 +237,7 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
         "collections",
         collectionError.code,
       );
-    redirect(collectionResultUrl(collectionId, "error", "image"));
+    redirect(collectionResultUrl(collectionId, "error", "missing_record", formData));
   }
 
   const { count, error: countError } = await supabase
@@ -223,10 +247,10 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
     .neq("status", "archived");
   if (countError) {
     logAdminActionFailure("uploadCollectionImage.count", "collection_media", countError.code);
-    redirect(collectionResultUrl(collectionId, "error", "image"));
+    redirect(collectionResultUrl(collectionId, "error", "image", formData));
   }
   if ((count ?? 0) >= MAX_COLLECTION_IMAGES) {
-    redirect(collectionResultUrl(collectionId, "error", "image_limit"));
+    redirect(collectionResultUrl(collectionId, "error", "image_limit", formData));
   }
 
   const extension = detected === "image/jpeg" ? "jpg" : detected.split("/")[1];
@@ -236,7 +260,7 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
     .upload(storagePath, file, { contentType: detected, upsert: false, cacheControl: "3600" });
   if (uploadError) {
     logAdminActionFailure("uploadCollectionImage.storage", "product-media", uploadError.name);
-    redirect(collectionResultUrl(collectionId, "error", "image"));
+    redirect(collectionResultUrl(collectionId, "error", "storage_upload", formData));
   }
 
   const { error: metadataError } = await supabase.rpc("add_collection_media", {
@@ -256,16 +280,19 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
       collectionResultUrl(
         collectionId,
         "error",
-        metadataError.code === "23514" &&
-          metadataError.message === "A collection can have at most 20 active images"
-          ? "image_limit"
-          : "image",
+        metadataError.code === "42883" || metadataError.code === "PGRST202"
+          ? "database_update"
+          : metadataError.code === "23514" &&
+              metadataError.message === "A collection can have at most 20 active images"
+            ? "image_limit"
+            : "image",
+        formData,
       ),
     );
   }
 
   revalidateCollectionPages();
-  redirect(collectionResultUrl(collectionId, "image", "uploaded"));
+  redirect(collectionResultUrl(collectionId, "image", "uploaded", formData));
 }
 
 export async function deleteCollectionImage(formData: FormData): Promise<never> {
@@ -309,11 +336,8 @@ export async function deleteCollectionImage(formData: FormData): Promise<never> 
     redirect(collectionResultUrl(collectionId, "error", "image", formData));
   }
   revalidateCollectionPages();
-  const { error: cleanupError } = await supabase.storage
-    .from("product-media")
-    .remove([storagePath]);
-  if (cleanupError) {
-    logAdminActionFailure("deleteCollectionImage.storage", "product-media", cleanupError.name);
+  const cleanupComplete = await cleanUpAdminMedia(supabase, [storagePath]);
+  if (!cleanupComplete) {
     redirect(collectionResultUrl(collectionId, "error", "storage_cleanup", formData));
   }
 
@@ -327,32 +351,27 @@ export async function deleteCollection(formData: FormData): Promise<never> {
   }
 
   const { supabase } = await requireStaff();
-  const { data: storagePaths, error } = await supabase.rpc("delete_collection", {
-    p_collection_id: rawCollectionId,
-  });
-  if (error) {
-    logAdminActionFailure("deleteCollection", "collections", error.code);
-    const result =
-      error.code === "23503"
+  const result = await deleteAdminCatalogueRecord(supabase, "collection", rawCollectionId);
+  if (result.status === "failed") {
+    logAdminActionFailure("deleteCollection", "collections", result.code);
+    const reason =
+      result.code === "23503"
         ? "collection_in_use"
-        : error.code === "42883" || error.code === "PGRST202"
+        : result.code === "42883" || result.code === "PGRST202"
           ? "database_update"
           : "delete";
-    redirect(collectionListResultUrl(formData, "error", result));
+    redirect(
+      formData.get("return_view") === "edit"
+        ? collectionResultUrl(rawCollectionId, "error", reason, formData)
+        : collectionListResultUrl(formData, "error", reason),
+    );
   }
-
   revalidateCollectionPages();
-  if (storagePaths?.length) {
-    const { error: cleanupError } = await supabase.storage
-      .from("product-media")
-      .remove(storagePaths);
-    if (cleanupError) {
-      logAdminActionFailure("deleteCollection.storage", "product-media", cleanupError.name);
-      redirect(collectionListResultUrl(formData, "error", "storage_cleanup"));
-    }
-  }
-
-  redirect(collectionListResultUrl(formData, "deleted", "1"));
+  redirect(
+    result.status === "cleanup_pending"
+      ? collectionListResultUrl(formData, "error", "storage_cleanup")
+      : collectionListResultUrl(formData, "deleted", "1"),
+  );
 }
 
 export async function updateCollectionImage(formData: FormData): Promise<never> {
@@ -379,11 +398,11 @@ export async function updateCollectionImage(formData: FormData): Promise<never> 
     .maybeSingle();
   if (error || !data) {
     logAdminActionFailure("updateCollectionImage", "collection_media", error?.code);
-    redirect(collectionResultUrl(rawCollectionId, "error", "image"));
+    redirect(collectionResultUrl(rawCollectionId, "error", "image", formData));
   }
 
   revalidateCollectionPages();
-  redirect(collectionResultUrl(rawCollectionId, "image", "updated"));
+  redirect(collectionResultUrl(rawCollectionId, "image", "updated", formData));
 }
 
 export async function moveCollectionOrder(formData: FormData): Promise<never> {
@@ -400,7 +419,7 @@ export async function moveCollectionOrder(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("moveCollectionOrder", "collections", error.code);
-    redirect(collectionResultUrl(collectionId, "error", "order"));
+    redirect(collectionResultUrl(collectionId, "error", "order", formData));
   }
 
   revalidateCollectionPages();
@@ -409,6 +428,7 @@ export async function moveCollectionOrder(formData: FormData): Promise<never> {
       collectionId,
       "order",
       moved ? "updated" : direction === "up" ? "first" : "last",
+      formData,
     ),
   );
 }
@@ -433,7 +453,7 @@ export async function moveCollectionImageOrder(formData: FormData): Promise<neve
   });
   if (error) {
     logAdminActionFailure("moveCollectionImageOrder", "collection_media", error.code);
-    redirect(collectionResultUrl(collectionId, "error", "order"));
+    redirect(collectionResultUrl(collectionId, "error", "order", formData));
   }
 
   revalidateCollectionPages();
@@ -442,6 +462,7 @@ export async function moveCollectionImageOrder(formData: FormData): Promise<neve
       collectionId,
       "order",
       moved ? "updated" : direction === "up" ? "first" : "last",
+      formData,
     ),
   );
 }
@@ -452,14 +473,7 @@ function collectionResultUrl(
   value: string,
   formData?: FormData,
 ): string {
-  const query = new URLSearchParams({ open: collectionId, [parameter]: value });
-  if (formData) {
-    const search = formText(formData, "return_q", 64);
-    const page = formText(formData, "return_page", 5);
-    if (search) query.set("q", search);
-    if (page && /^[0-9]{1,5}$/.test(page) && Number(page) > 1) query.set("page", page);
-  }
-  return "/admin/collections?" + query.toString() + "#collection-" + collectionId;
+  return adminRecordResultHref("collections", collectionId, parameter, value, formData);
 }
 
 function collectionListResultUrl(formData: FormData, key: string, value: string): string {
