@@ -268,6 +268,7 @@ export async function uploadOfferBanner(formData: FormData): Promise<never> {
     offer_id: offerId,
     storage_path: storagePath,
     alt_text: altText,
+    status: "draft",
   });
   if (metadataError) {
     logAdminActionFailure("uploadOfferBanner.metadata", "offer_media", metadataError.code);

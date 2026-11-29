@@ -241,9 +241,11 @@ export default async function AdminCollectionsPage({
                               ? "A collection can have up to 20 active images. Delete an active image before adding another."
                               : params.error === "order"
                                 ? "Display order could not be updated. Refresh the list and try again."
-                                : params.error === "image"
-                                  ? "Image could not be saved. Check the image type, size and required alternative text."
-                                  : "Collection changes were not saved. Check the form values and retry. If the error continues, ask an owner to review database access."}
+                                : params.error === "storage_upload"
+                                  ? "The image could not be uploaded to private storage. Check that the file is under 5 MiB and try again."
+                                  : params.error === "image"
+                                    ? "Image could not be saved. Check the image type, size and required alternative text."
+                                    : "Collection changes were not saved. Check the form values and retry. If the error continues, ask an owner to review database access."}
         </AdminNotice>
       ) : null}
       {params.image === "uploaded" ? (

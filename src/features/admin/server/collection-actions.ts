@@ -237,7 +237,7 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
         "collections",
         collectionError.code,
       );
-    redirect(collectionResultUrl(collectionId, "error", "image", formData));
+    redirect(collectionResultUrl(collectionId, "error", "missing_record", formData));
   }
 
   const { count, error: countError } = await supabase
@@ -260,7 +260,7 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
     .upload(storagePath, file, { contentType: detected, upsert: false, cacheControl: "3600" });
   if (uploadError) {
     logAdminActionFailure("uploadCollectionImage.storage", "product-media", uploadError.name);
-    redirect(collectionResultUrl(collectionId, "error", "image", formData));
+    redirect(collectionResultUrl(collectionId, "error", "storage_upload", formData));
   }
 
   const { error: metadataError } = await supabase.rpc("add_collection_media", {
@@ -280,10 +280,12 @@ export async function uploadCollectionImage(formData: FormData): Promise<never> 
       collectionResultUrl(
         collectionId,
         "error",
-        metadataError.code === "23514" &&
-          metadataError.message === "A collection can have at most 20 active images"
-          ? "image_limit"
-          : "image",
+        metadataError.code === "42883" || metadataError.code === "PGRST202"
+          ? "database_update"
+          : metadataError.code === "23514" &&
+              metadataError.message === "A collection can have at most 20 active images"
+            ? "image_limit"
+            : "image",
         formData,
       ),
     );
