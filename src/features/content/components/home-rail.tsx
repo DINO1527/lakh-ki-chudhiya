@@ -86,12 +86,12 @@ export function HomeRail({ children, label }: { children: ReactNode; label: stri
       el.removeEventListener("scroll", normalize);
     };
   }, [items.length, keyboardPaused]);
-  const hold = () => {
+  const hold = (now: number) => {
     animation.current?.kill();
-    interactionUntil.current = performance.now() + 6500;
+    interactionUntil.current = now + 6500;
   };
-  const select = (page: number) => {
-    hold();
+  const select = (page: number, now: number) => {
+    hold(now);
     const el = rail.current;
     if (!el) return;
     const length = span.current;
@@ -120,8 +120,8 @@ export function HomeRail({ children, label }: { children: ReactNode; label: stri
         aria-label={label}
         aria-describedby={descriptionId}
         tabIndex={0}
-        onPointerDown={hold}
-        onWheel={hold}
+        onPointerDown={() => hold(performance.now())}
+        onWheel={() => hold(performance.now())}
         onKeyDown={(event) => {
           if (event.code === "Space" && event.target === event.currentTarget) {
             event.preventDefault();
@@ -157,7 +157,7 @@ export function HomeRail({ children, label }: { children: ReactNode; label: stri
                 type="button"
                 aria-label={"Show " + label + " view " + (page + 1) + " of 3"}
                 aria-pressed={active === page}
-                onClick={() => select(page)}
+                onClick={() => select(page, performance.now())}
               >
                 <span />
               </button>

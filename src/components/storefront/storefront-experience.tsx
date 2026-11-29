@@ -44,18 +44,18 @@ class SceneBoundary extends Component<
 export function StorefrontExperience({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const isHome = pathname === "/";
   const pose = useRef(createCinematicPose());
   const layer = useRef<HTMLDivElement>(null);
   const curtain = useRef<HTMLDivElement>(null);
   const [allowed, setAllowed] = useState(false);
-  const [requested, setRequested] = useState(false);
+  const [requested, setRequested] = useState(isHome);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
   const [sequenceVisible, setSequenceVisible] = useState(false);
   const [visible, setVisible] = useState(true);
   const navigating = useRef(false);
-  const isHome = pathname === "/";
   const onReady = useCallback(() => setReady(true), []);
   const onFailure = useCallback(() => {
     setFailed(true);
@@ -77,9 +77,6 @@ export function StorefrontExperience({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", visibility);
     };
   }, []);
-  useEffect(() => {
-    if (isHome) setRequested(true);
-  }, [isHome]);
   useLayoutEffect(() => {
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
@@ -122,7 +119,6 @@ export function StorefrontExperience({ children }: { children: ReactNode }) {
     return () => context.revert();
   }, [pathname, allowed]);
   useEffect(() => {
-    if (!allowed) return;
     let fallback: ReturnType<typeof setTimeout> | undefined;
     let transition: gsap.core.Tween | undefined;
     const navigate = (event: MouseEvent) => {
@@ -137,9 +133,11 @@ export function StorefrontExperience({ children }: { children: ReactNode }) {
       )
         return;
       const link = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || navigating.current) return;
+      const url = new URL(link.href, location.href);
+      if (url.origin === location.origin && url.pathname === "/") setRequested(true);
       if (
-        !link ||
-        navigating.current ||
+        !allowed ||
         !canAnimateRoute(link.href, location.href, {
           target: link.target,
           download: link.hasAttribute("download"),
@@ -147,7 +145,6 @@ export function StorefrontExperience({ children }: { children: ReactNode }) {
         })
       )
         return;
-      const url = new URL(link.href, location.href);
       event.preventDefault();
       navigating.current = true;
       transition = gsap.to(curtain.current, {
