@@ -120,8 +120,8 @@ export function HomeRail({ children, label }: { children: ReactNode; label: stri
         aria-label={label}
         aria-describedby={descriptionId}
         tabIndex={0}
-        onPointerDown={() => hold(performance.now())}
-        onWheel={() => hold(performance.now())}
+        onPointerDown={(event) => hold(event.timeStamp)}
+        onWheel={(event) => hold(event.timeStamp)}
         onKeyDown={(event) => {
           if (event.code === "Space" && event.target === event.currentTarget) {
             event.preventDefault();
@@ -157,7 +157,7 @@ export function HomeRail({ children, label }: { children: ReactNode; label: stri
                 type="button"
                 aria-label={"Show " + label + " view " + (page + 1) + " of 3"}
                 aria-pressed={active === page}
-                onClick={() => select(page, performance.now())}
+                onClick={(event) => select(page, event.timeStamp)}
               >
                 <span />
               </button>
