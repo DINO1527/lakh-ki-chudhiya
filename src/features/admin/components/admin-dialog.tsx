@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, type ReactNode } from "react";
-import { Pencil, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 import { AdminToastOutlet } from "./admin-toast-provider";
 
 export function AdminDialog({
@@ -34,6 +34,8 @@ export function AdminDialog({
       >
         {triggerLabel.startsWith("Edit") ? (
           <Pencil aria-hidden="true" className="admin-button__icon" size={16} strokeWidth={1.8} />
+        ) : triggerLabel.startsWith("Add") ? (
+          <Plus aria-hidden="true" size={16} />
         ) : null}
         {triggerLabel}
       </button>
