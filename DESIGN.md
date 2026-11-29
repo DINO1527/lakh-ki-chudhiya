@@ -35,3 +35,7 @@ Use CSS for simple transitions, Motion for meaningful reveals. Avoid conflicting
 
 ## Review checklist
 Desktop/mobile screenshots, meaningful typography/spacing, consistent tokens, keyboard focus, contrast, reduced motion, 3D fallback, visual regressions, no broken assets or overflowing layouts. Verify with Playwright and visual review; an external design skill advises, but this approved brand direction and actual content take priority.
+
+## Owner cinematic direction — 2026-11-29
+
+The owner explicitly requested the cinematic-3d-motion skill for the homepage and modern navigation/footer: burgundy red and white, expressive 3D camera flights, scroll-controlled sections, cinematic typography/card entrances, autoplay and route curtains. The homepage/nav/footer now use white with deep burgundy and restrained rose lighting; gold stays on the illustrative bangle metal. GSAP 3.15.1/ScrollTrigger and Lenis 1.3.29 are the reviewed animation stack for this direction (ADR 0007). Desktop pins are responsive; phones retain native touch momentum with active scroll-linked 3D and swipe/autoplay rails. Reduced-motion/no-WebGL/static content paths remain required. This supersedes the earlier restrained CSS/Motion-only preference for the explicitly requested presentation scope, without waiving physical-device, accessibility or runtime release gates.

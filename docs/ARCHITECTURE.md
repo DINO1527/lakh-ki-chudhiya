@@ -43,3 +43,7 @@ Signed-in customers can save one default delivery address in customer_default_ad
 
 ## Extensibility
 Use separate checkout mode and payment provider availability. No fake provider implementations. Define small future payment contracts when actual need arrives (create session, verify callback, status/refund capabilities as supported). A registry must deny unimplemented/unconfigured/unverified providers despite UI switches. Keep credentials server-side; never store raw card data. Record significant design decisions as ADRs.
+
+## Cinematic storefront boundary
+
+The storefront layout mounts StorefrontExperience outside its route content. It owns Lenis/GSAP ticker synchronization, a lazy persistent WebGL scene, route curtains and motion/visibility policy; admin routes do not mount this provider. Content-owned HomeMotion scopes ScrollTrigger choreography and the pure cinematic-pose projection supplies viewport-safe model framing. Shared geometry is in bangle-model.tsx; the replaced one-hero scene/layout helpers were removed. The canvas remains mounted but hidden/inactive off home. Motion does not fetch privileged data or determine commerce rules. See ADR 0007 for the owner authorization, dependencies, licensing and responsive behavior.

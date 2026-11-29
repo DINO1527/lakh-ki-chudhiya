@@ -1,5 +1,6 @@
 import { HomeHero } from "@/features/content/components/home-hero";
 import { HomePageSections } from "@/features/content/components/home-page-sections";
+import { HomeMotion } from "@/features/content/components/home-motion";
 import { getPublishedHomepageHero } from "@/features/content/server/homepage";
 import {
   getLatestPublicProducts,
@@ -17,14 +18,16 @@ export default async function HomePage() {
 
   return (
     <main className="home-page" id="main-content">
-      <HomeHero
-        body={hero.body}
-        ctaHref={hero.ctaHref}
-        ctaLabel={hero.ctaLabel}
-        eyebrow={hero.eyebrow}
-        title={hero.title}
-      />
-      <HomePageSections catalogueResult={catalogue} arrivals={arrivals} />
+      <HomeMotion>
+        <HomeHero
+          body={hero.body}
+          ctaHref={hero.ctaHref}
+          ctaLabel={hero.ctaLabel}
+          eyebrow={hero.eyebrow}
+          title={hero.title}
+        />
+        <HomePageSections catalogueResult={catalogue} arrivals={arrivals} />
+      </HomeMotion>
     </main>
   );
 }
