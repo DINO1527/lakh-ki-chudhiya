@@ -1,8 +1,9 @@
 "use client";
 
+import { productDetailsHref } from "@/features/products/domain/shopping-navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Sparkles, Tag } from "lucide-react";
+import { ArrowUpRight, Sparkles, Tag } from "lucide-react";
 import { useState } from "react";
 import {
   describeOfferTerms,
@@ -11,7 +12,15 @@ import {
 import { formatDiscountPercent } from "@/features/products/domain/merchandising";
 import styles from "./offer-carousel.module.css";
 
-export function OfferCarousel({ offers }: { offers: readonly PublicStorefrontOffer[] }) {
+export function OfferCarousel({
+  offers,
+  compact = false,
+  returnTo = "/shop",
+}: {
+  offers: readonly PublicStorefrontOffer[];
+  compact?: boolean;
+  returnTo?: string;
+}) {
   const slides = offers.filter((offer) => offer.bannerImage !== null);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -23,14 +32,14 @@ export function OfferCarousel({ offers }: { offers: readonly PublicStorefrontOff
 
   const targetHref =
     offer.targetType === "product"
-      ? `/products/${offer.targetSlug}`
+      ? productDetailsHref(offer.targetSlug, returnTo)
       : `/shop?collection=${encodeURIComponent(offer.targetSlug)}`;
-  const step = (direction: -1 | 1) => {
-    setActiveIndex((current) => (current + direction + slides.length) % slides.length);
-  };
 
   return (
-    <section aria-label="Current offers" className={styles.carousel}>
+    <section
+      aria-label="Current offers"
+      className={`${styles.carousel}${compact ? ` ${styles.compact}` : ""}`}
+    >
       <div aria-atomic="true" aria-live="polite" className={styles.slide} key={offer.id}>
         <Link
           aria-label={`Shop the ${offer.name} offer for ${offer.targetName}`}
@@ -81,14 +90,6 @@ export function OfferCarousel({ offers }: { offers: readonly PublicStorefrontOff
 
       {slides.length > 1 ? (
         <div aria-label="Offer slides" className={styles.controls} role="group">
-          <button
-            aria-label="Previous offer"
-            className={styles.arrow}
-            onClick={() => step(-1)}
-            type="button"
-          >
-            <ArrowLeft aria-hidden="true" size={17} strokeWidth={1.8} />
-          </button>
           <div className={styles.dots}>
             {slides.map((slide, index) => (
               <button
@@ -101,14 +102,6 @@ export function OfferCarousel({ offers }: { offers: readonly PublicStorefrontOff
               />
             ))}
           </div>
-          <button
-            aria-label="Next offer"
-            className={styles.arrow}
-            onClick={() => step(1)}
-            type="button"
-          >
-            <ArrowRight aria-hidden="true" size={17} strokeWidth={1.8} />
-          </button>
         </div>
       ) : null}
     </section>

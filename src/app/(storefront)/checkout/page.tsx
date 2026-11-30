@@ -1,3 +1,4 @@
+import { CommerceToolbar } from "@/components/storefront/commerce-toolbar";
 import type { Metadata } from "next";
 import { CommerceSteps } from "@/features/cart/components/commerce-steps";
 import { CheckoutForm, type CheckoutPrefill } from "@/features/orders/components/checkout-form";
@@ -43,6 +44,7 @@ export default async function CheckoutPage() {
 
   return (
     <main className="page-shell checkout-page" id="main-content">
+      <CommerceToolbar title="Checkout" backHref="/cart" backLabel="Back to bag" />
       <p className="eyebrow">WhatsApp-assisted order</p>
       <h1 className="page-heading">Checkout</h1>
       <p className="page-intro">

@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { CommerceToolbar } from "@/components/storefront/commerce-toolbar";
+import { shoppingReturnHref } from "@/features/products/domain/shopping-navigation";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Package, Truck } from "lucide-react";
 import { CatalogueNotice } from "@/features/products/components/catalogue-notice";
 import { ProductGallery } from "@/features/products/components/product-gallery";
+import { RelatedProducts } from "@/features/products/components/related-products";
 import { StorefrontOfferList } from "@/features/products/components/storefront-offers";
 import { VariantPicker } from "@/features/products/components/variant-picker";
 import { ProductReviews } from "@/features/products/components/product-reviews";
@@ -13,6 +17,7 @@ import { getPublicProductReviews } from "@/features/products/server/review-data"
 
 type ProductPageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 };
 
 export const dynamic = "force-dynamic";
@@ -31,7 +36,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   };
 }
 
-export default async function ProductPage({ params }: ProductPageProps) {
+export default async function ProductPage({ params, searchParams }: ProductPageProps) {
+  const returnTo = shoppingReturnHref((await searchParams).from);
   const { slug } = await params;
   const result = await getPublicProductBySlug(slug);
   if (result.status === "ready" && !result.data) notFound();
@@ -52,6 +58,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <main className="page-shell product-page" id="main-content">
+      <CommerceToolbar
+        title="The details"
+        backHref={returnTo}
+        backLabel={returnTo.startsWith("/cart") ? "Back to bag" : "Back to designs"}
+      />
       <nav aria-label="Breadcrumb" className="breadcrumbs">
         <Link href="/shop">Shop</Link>
         {product.collections[0] && (
@@ -99,6 +110,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
               "A description will be added when product details are confirmed."}
           </p>
 
+          <div className="product-detail__purchase-card">
+            {product.variants.length > 0 ? (
+              <VariantPicker variants={product.variants} />
+            ) : (
+              <p className="product-detail__availability" role="status">
+                Available sizes are being confirmed.
+              </p>
+            )}
+          </div>
+
           <dl className="product-facts">
             <div>
               <dt>
@@ -128,16 +149,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
           <StorefrontOfferList compact offers={product.offers} />
 
-          <div className="product-detail__purchase-card">
-            {product.variants.length > 0 ? (
-              <VariantPicker variants={product.variants} />
-            ) : (
-              <p className="product-detail__availability" role="status">
-                Available sizes are being confirmed.
-              </p>
-            )}
-          </div>
-
           {product.careInstructions && (
             <details className="product-care">
               <summary>Care guidance</summary>
@@ -152,6 +163,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
         </section>
       </div>
       {product.reviewsEnabled ? <ProductReviews data={reviews} /> : null}
+      <Suspense fallback={null}>
+        <RelatedProducts product={product} />
+      </Suspense>
     </main>
   );
 }
