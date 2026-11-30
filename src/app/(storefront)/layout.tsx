@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "@/components/storefront/shopping-experience.css";
 import { StorefrontExperience } from "@/components/storefront/storefront-experience";
 import { SiteFooter } from "@/components/storefront/site-footer";
 import { SiteHeader } from "@/components/storefront/site-header";
