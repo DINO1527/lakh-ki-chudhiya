@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, LoaderCircle, Ruler, ShoppingBag, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useCart } from "@/features/cart/components/cart-provider";
 import { CART_ITEM_LIMIT, CART_QUANTITY_LIMIT } from "@/features/cart/domain/cart";
 import { formatLkrPrice, formatVariantLabel, type ProductVariant } from "../domain/product-variant";
@@ -17,6 +18,7 @@ type ProductActionNotice = {
 };
 
 export function VariantPicker({ variants }: VariantPickerProps) {
+  const router = useRouter();
   const titleId = useId();
   const quantityId = useId();
   const { addItem, hydrated, items, syncsToAccount, syncState } = useCart();
@@ -24,6 +26,8 @@ export function VariantPicker({ variants }: VariantPickerProps) {
   const [quantity, setQuantity] = useState(1);
   const [feedback, setFeedback] = useState<ProductActionNotice | null>(null);
   const [awaitingAccountSync, setAwaitingAccountSync] = useState(false);
+  const [checkoutPending, startCheckout] = useTransition();
+  const sizeOptionsRef = useRef<HTMLUListElement>(null);
   const selectedVariant = variants.find(
     (variant) => variant.id === selectedVariantId && variant.isAvailable,
   );
@@ -51,8 +55,8 @@ export function VariantPicker({ variants }: VariantPickerProps) {
     return () => window.clearTimeout(timeout);
   }, [awaitingAccountSync, noticeKind]);
 
-  function addSelectedItem() {
-    if (!selectedVariant || !quantityIsValid || !hydrated) return;
+  function addSelectedItem(buyNow = false) {
+    if (!selectedVariant || !quantityIsValid || !hydrated || checkoutPending) return;
     const existing = items.find((item) => item.variantId === selectedVariant.id);
     if (!existing && items.length >= CART_ITEM_LIMIT) {
       setFeedback({
@@ -62,11 +66,11 @@ export function VariantPicker({ variants }: VariantPickerProps) {
       return;
     }
 
-    const addedQuantity = Math.min(quantity, CART_QUANTITY_LIMIT - (existing?.quantity ?? 0));
-    if (addedQuantity < 1) {
+    const addedQuantity = quantity;
+    if (quantity + (existing?.quantity ?? 0) > CART_QUANTITY_LIMIT) {
       setFeedback({
         kind: "error",
-        message: `Your bag already has the maximum ${CART_QUANTITY_LIMIT} sets for this size.`,
+        message: `Your bag already has ${existing?.quantity ?? 0} sets for this size. Choose a quantity that keeps the total at ${CART_QUANTITY_LIMIT} or fewer.`,
       });
       return;
     }
@@ -75,6 +79,7 @@ export function VariantPicker({ variants }: VariantPickerProps) {
       setFeedback(null);
       setAwaitingAccountSync(syncsToAccount);
       addItem(selectedVariant.id, addedQuantity);
+      if (buyNow) startCheckout(() => router.push("/checkout"));
       if (!syncsToAccount) {
         setFeedback({
           kind: "success",
@@ -101,7 +106,7 @@ export function VariantPicker({ variants }: VariantPickerProps) {
           <span>Size guide</span>
         </Link>
       </div>
-      <ul className="variant-picker__list">
+      <ul className="variant-picker__list" ref={sizeOptionsRef}>
         {variants.map((variant) => {
           const selected = variant.id === selectedVariantId && variant.isAvailable;
 
@@ -158,26 +163,81 @@ export function VariantPicker({ variants }: VariantPickerProps) {
             ? `Choose 1–${CART_QUANTITY_LIMIT} complete sets. Stock is confirmed again before order confirmation.`
             : `Enter a whole number from 1 to ${CART_QUANTITY_LIMIT}.`}
         </p>
-        <button
-          className="button button--primary variant-picker__submit"
-          disabled={!selectedVariant || !quantityIsValid || !hydrated || notice?.kind === "loading"}
-          onClick={addSelectedItem}
-          type="button"
-        >
-          {!hydrated || notice?.kind === "loading" ? (
-            <LoaderCircle aria-hidden="true" className="icon-spin" size={18} />
+        <div className="variant-picker__actions" data-selected={selectedVariant ? "true" : "false"}>
+          {selectedVariant ? (
+            <div className="variant-picker__bar-detail">
+              <span>
+                {formatVariantLabel(selectedVariant)} · {quantity} {quantity === 1 ? "set" : "sets"}
+              </span>
+              <strong>{formatLkrPrice(selectedVariant.priceMinor)} / set</strong>
+            </div>
           ) : (
-            <ShoppingBag aria-hidden="true" size={18} />
+            <button
+              className="button button--primary variant-picker__jump"
+              disabled={!variants.some((variant) => variant.isAvailable)}
+              onClick={() => {
+                sizeOptionsRef.current?.scrollIntoView({
+                  block: "center",
+                  behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? "instant"
+                    : "smooth",
+                });
+                sizeOptionsRef.current
+                  ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+                  ?.focus({ preventScroll: true });
+              }}
+              type="button"
+            >
+              {variants.some((variant) => variant.isAvailable)
+                ? "Select your size"
+                : "Currently unavailable"}
+            </button>
           )}
-          <span>
-            {!hydrated
-              ? "Preparing your bag…"
-              : notice?.kind === "loading"
-                ? "Adding…"
-                : "Add to bag"}
-          </span>
-        </button>
+          <button
+            className="button button--primary variant-picker__submit"
+            disabled={
+              !selectedVariant ||
+              !quantityIsValid ||
+              !hydrated ||
+              notice?.kind === "loading" ||
+              checkoutPending
+            }
+            onClick={() => addSelectedItem()}
+            type="button"
+          >
+            {!hydrated || notice?.kind === "loading" ? (
+              <LoaderCircle aria-hidden="true" className="icon-spin" size={18} />
+            ) : (
+              <ShoppingBag aria-hidden="true" size={18} />
+            )}
+            <span>
+              {!hydrated
+                ? "Preparing your bag…"
+                : notice?.kind === "loading"
+                  ? "Adding…"
+                  : "Add to bag"}
+            </span>
+          </button>
+          <button
+            className="button button--quiet variant-picker__buy-now"
+            disabled={
+              !selectedVariant ||
+              !quantityIsValid ||
+              !hydrated ||
+              notice?.kind === "loading" ||
+              checkoutPending
+            }
+            onClick={() => addSelectedItem(true)}
+            type="button"
+          >
+            {checkoutPending ? "Opening checkout…" : "Buy now"}
+          </button>
+        </div>
       </div>
+      <p className="variant-picker__checkout-note">
+        Buy now adds your selection to your bag and opens checkout. You can review all items before
+        placing an order.
+      </p>
       {notice ? (
         <div
           aria-live={notice.kind === "error" ? "assertive" : "polite"}

@@ -81,6 +81,7 @@ export function ProductGallery({
       ) : null}
       {selectedImage ? (
         <dialog
+          data-lenis-prevent
           aria-labelledby={viewerTitleId}
           className="product-image-viewer"
           onClick={(event) => {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildCataloguePageHref, describeOfferTerms, normalizeCatalogueFilters } from "./catalogue";
+import {
+  buildCataloguePageHref,
+  cataloguePageNumbers,
+  describeOfferTerms,
+  normalizeCatalogueFilters,
+} from "./catalogue";
 
 describe("normalizeCatalogueFilters", () => {
   it("keeps safe, bounded URL-addressable filters", () => {
@@ -40,6 +45,11 @@ describe("normalizeCatalogueFilters", () => {
 });
 
 describe("buildCataloguePageHref", () => {
+  it("keeps the newest sort and resets pagination when changing filters", () => {
+    const filters = normalizeCatalogueFilters({ sort: "newest", size: "2-6", page: "7" });
+    expect(filters.sort).toBe("newest");
+    expect(buildCataloguePageHref({ ...filters, sizeCode: "" }, 1)).toBe("/shop?sort=newest");
+  });
   it("preserves filters when building a pagination link", () => {
     expect(
       buildCataloguePageHref(
@@ -53,6 +63,16 @@ describe("buildCataloguePageHref", () => {
         2,
       ),
     ).toBe("/shop?q=ruby+bangles&collection=bridal-edit&size=2-6&sort=name&page=2");
+  });
+});
+
+describe("cataloguePageNumbers", () => {
+  it("keeps the current page and endpoints without unbounded navigation", () => {
+    expect(cataloguePageNumbers(1, 1)).toEqual([1]);
+    expect(cataloguePageNumbers(1, 10)).toEqual([1, 2, 10]);
+    expect(cataloguePageNumbers(5, 10)).toEqual([1, 4, 5, 6, 10]);
+    expect(cataloguePageNumbers(10, 10)).toEqual([1, 9, 10]);
+    expect(cataloguePageNumbers(5000, 10000)).toHaveLength(5);
   });
 });
 

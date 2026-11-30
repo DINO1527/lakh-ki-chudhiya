@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
+import styles from "./shop-experience.module.css";
+import { productDetailsHref } from "../domain/shopping-navigation";
+import { ProductQuickView } from "./product-quick-view";
 import { formatLkrPrice } from "../domain/product-variant";
 import { formatDiscountPercent, priceAfterOffer } from "../domain/merchandising";
 import type { PublicProduct } from "../domain/catalogue";
@@ -8,9 +10,11 @@ import type { PublicProduct } from "../domain/catalogue";
 export function ProductCard({
   product,
   priorityImage = false,
+  returnTo = "/shop",
 }: {
   product: PublicProduct;
   priorityImage?: boolean;
+  returnTo?: string;
 }) {
   const availableVariants = product.variants.filter((variant) => variant.isAvailable);
   const lowestPrice =
@@ -35,12 +39,12 @@ export function ProductCard({
   const roundedRating = Math.round(product.averageRating);
 
   return (
-    <li className="product-card">
+    <li className={`product-card ${styles.card}`}>
       <article className="product-card__inner">
         <Link
           aria-label={`View ${product.title} details`}
           className="product-card__link"
-          href={`/products/${product.slug}`}
+          href={productDetailsHref(product.slug, returnTo)}
         >
           <span className="product-card__media-placeholder">
             {product.images[0] ? (
@@ -123,16 +127,7 @@ export function ProductCard({
             )}
           </span>
         </Link>
-        <div className="product-card__footer">
-          <Link
-            aria-label={`View ${product.title}, choose a size and add it to your bag`}
-            className="product-card__view-button"
-            href={`/products/${product.slug}`}
-          >
-            <ShoppingBag aria-hidden="true" size={18} strokeWidth={1.8} />
-            <span>View design</span>
-          </Link>
-        </div>
+        <ProductQuickView product={product} returnTo={returnTo} />
       </article>
     </li>
   );
@@ -142,10 +137,12 @@ export function ProductGrid({
   products,
   ariaLabel = "Bangle catalogue",
   priorityFirstImage = false,
+  returnTo = "/shop",
 }: {
   products: readonly PublicProduct[];
   ariaLabel?: string;
   priorityFirstImage?: boolean;
+  returnTo?: string;
 }) {
   return (
     <ul aria-label={ariaLabel} className="product-grid">
@@ -154,6 +151,7 @@ export function ProductGrid({
           key={product.id}
           priorityImage={priorityFirstImage && index === 0}
           product={product}
+          returnTo={returnTo}
         />
       ))}
     </ul>

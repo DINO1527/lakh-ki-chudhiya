@@ -374,9 +374,15 @@ export async function getPublicShopPage(
   productQuery =
     filters.sort === "name"
       ? productQuery.order("title", { ascending: true })
-      : productQuery.order("sort_order", { ascending: true }).order("title", { ascending: true });
+      : filters.sort === "newest"
+        ? productQuery.order("published_at", { ascending: false, nullsFirst: false })
+        : productQuery.order("sort_order", { ascending: true }).order("title", { ascending: true });
 
-  const { data: productData, count, error } = await productQuery.range(from, to);
+  const {
+    data: productData,
+    count,
+    error,
+  } = await productQuery.order("id", { ascending: true }).range(from, to);
   if (error) return { status: "error" };
 
   const rows = (productData ?? []) as ProductRow[];
@@ -426,6 +432,29 @@ export async function getPublicProductBySlug(
   if (productsResult.status === "error") return productsResult;
 
   return { status: "ready", data: productsResult.data[0] ?? null };
+}
+
+export async function getRelatedPublicProducts(
+  product: PublicProduct,
+): Promise<readonly PublicProduct[]> {
+  const result = await getPublicShopPage({
+    search: "",
+    collectionSlug: product.collections[0]?.slug ?? "",
+    sizeCode: "",
+    sort: "featured",
+    page: 1,
+  });
+  if (result.status !== "ready") return [];
+  const related = result.data.products.filter((item) => item.id !== product.id).slice(0, 4);
+  if (related.length > 0 || !product.collections.length) return related;
+  const latest = await getLatestPublicProducts(5);
+  return latest.status === "ready"
+    ? latest.data
+        .filter(
+          (item) => item.id !== product.id && item.variants.some((variant) => variant.isAvailable),
+        )
+        .slice(0, 4)
+    : [];
 }
 
 export async function getPublicProductsByIds(

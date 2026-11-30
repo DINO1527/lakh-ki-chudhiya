@@ -30,3 +30,29 @@ SOFTWARE.
 
 - Lenis 1.3.29: Copyright (c) 2024 darkroom.engineering; MIT license, retained in the distributed package. Source: https://github.com/darkroomengineering/lenis.
 - GSAP 3.15.1: Copyright Webflow; Standard No Charge license (not MIT), retained in the distributed package: https://gsap.com/community/standard-license/. This storefront uses the permitted website/application integration. See ADR 0007.
+
+## Jakub Krehel better-motion agent skill
+
+Installed at project scope from jakubkrehel/skills, commit 672ae44ace6aaed65b86cbb1e2fd6fbea0e79578, using skills@1.7.2. Documentation only; no application runtime dependency.
+
+MIT License
+
+Copyright (c) 2026 Jakub Krehel
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -8,7 +8,7 @@ export type CatalogueFilters = {
   search: string;
   collectionSlug: string;
   sizeCode: string;
-  sort: "featured" | "name";
+  sort: "featured" | "name" | "newest";
   page: number;
 };
 
@@ -112,7 +112,12 @@ export function normalizeCatalogueFilters(searchParams: CatalogueSearchParams): 
     search: rawSearch,
     collectionSlug,
     sizeCode,
-    sort: firstValue(searchParams.sort) === "name" ? "name" : "featured",
+    sort:
+      firstValue(searchParams.sort) === "name"
+        ? "name"
+        : firstValue(searchParams.sort) === "newest"
+          ? "newest"
+          : "featured",
     page,
   };
 }
@@ -138,4 +143,12 @@ export function buildCataloguePageHref(
 
 function firstValue(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+export function cataloguePageNumbers(page: number, totalPages: number): readonly number[] {
+  const pages = new Set([1, totalPages]);
+  for (let value = Math.max(1, page - 1); value <= Math.min(totalPages, page + 1); value++) {
+    pages.add(value);
+  }
+  return [...pages].sort((a, b) => a - b);
 }

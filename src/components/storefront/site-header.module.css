@@ -130,6 +130,7 @@
     padding: 0.55rem 0.75rem;
   }
   .header :global(.site-header__inner) {
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.5rem;
     padding: 0.4rem 0.6rem;
     min-height: 3.5rem;
@@ -137,6 +138,10 @@
   }
   .header :global(.site-nav--desktop) {
     display: none !important;
+  }
+  .header :global(.site-header__actions) {
+    grid-column: 2;
+    justify-self: end;
   }
   .header :global(.mobile-menu) {
     display: block;

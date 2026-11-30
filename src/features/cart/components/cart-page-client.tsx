@@ -3,13 +3,16 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { Minus, Plus, X } from "lucide-react";
+import { productDetailsHref } from "@/features/products/domain/shopping-navigation";
 import { formatLkrPrice } from "@/features/products/domain/product-variant";
 import type { CartQuote } from "../domain/cart";
 import { useCart } from "./cart-provider";
 import { ProductSelectionDialog } from "./product-selection-dialog";
+import { CART_QUANTITY_LIMIT } from "../domain/cart";
 
 export function CartPageClient() {
-  const { items, hydrated, syncState, removeItem } = useCart();
+  const { items, hydrated, syncState, removeItem, setQuantity } = useCart();
   const itemsKey = JSON.stringify(items);
   const [refreshAttempt, setRefreshAttempt] = useState(0);
   const [quoteState, setQuoteState] = useState<{
@@ -66,7 +69,11 @@ export function CartPageClient() {
     );
   }
 
-  const quoteByVariant = new Map((quote?.items ?? []).map((item) => [item.variant_id, item]));
+  // Keep the last public product preview visible while totals are revalidated.
+  // Only the quote matching the current cart may enable checkout or show line totals.
+  const quoteByVariant = new Map(
+    (quote?.items ?? quoteState?.quote?.items ?? []).map((item) => [item.variant_id, item]),
+  );
   const unavailable = quote !== null && !quote.all_available;
 
   return (
@@ -76,13 +83,13 @@ export function CartPageClient() {
           const quotedItem = quoteByVariant.get(item.variantId);
           const preview = quotedItem?.product_preview;
           return (
-            <article className="cart-item" key={item.variantId}>
+            <article aria-busy={!quote && !quoteError} className="cart-item" key={item.variantId}>
               <div className="cart-item__product">
                 {preview ? (
                   <Link
                     aria-label={`View ${quotedItem?.product_title ?? "design"}`}
                     className="cart-item__thumbnail"
-                    href={`/products/${preview.slug}`}
+                    href={productDetailsHref(preview.slug, "/cart")}
                   >
                     {preview.images[0] ? (
                       <Image
@@ -109,7 +116,7 @@ export function CartPageClient() {
                 <div className="cart-item__details">
                   <h2>
                     {preview ? (
-                      <Link href={`/products/${preview.slug}`}>
+                      <Link href={productDetailsHref(preview.slug, "/cart")}>
                         {quotedItem?.product_title ?? "Refreshing item details…"}
                       </Link>
                     ) : (
@@ -137,25 +144,53 @@ export function CartPageClient() {
                       }}
                     />
                   )}
-                  {quotedItem && !quotedItem.quantity_available && (
+                  {quote && quotedItem && !quotedItem.quantity_available && (
                     <p className="form-message form-message--error" role="status">
                       This quantity is not currently available. Reduce it or remove this item.
                     </p>
                   )}
                 </div>
               </div>
-              <p className="cart-item__quantity">
-                {item.quantity} complete {item.quantity === 1 ? "set" : "sets"}
-              </p>
+              <div
+                aria-label={`Quantity for ${quotedItem?.product_title ?? "selected design"}`}
+                className="cart-item__quantity"
+                role="group"
+              >
+                <button
+                  aria-label={`Decrease quantity of ${quotedItem?.product_title ?? "selected design"}`}
+                  disabled={item.quantity <= 1}
+                  onClick={() => setQuantity(item.variantId, item.quantity - 1)}
+                  type="button"
+                >
+                  <Minus aria-hidden="true" size={15} />
+                </button>
+                <span aria-live="polite">
+                  {item.quantity}
+                  <span className="visually-hidden">
+                    {" "}
+                    complete {item.quantity === 1 ? "set" : "sets"}
+                  </span>
+                </span>
+                <button
+                  aria-label={`Increase quantity of ${quotedItem?.product_title ?? "selected design"}`}
+                  disabled={item.quantity >= CART_QUANTITY_LIMIT}
+                  onClick={() => setQuantity(item.variantId, item.quantity + 1)}
+                  type="button"
+                >
+                  <Plus aria-hidden="true" size={15} />
+                </button>
+              </div>
               <div className="cart-item__total">
-                {quotedItem ? formatLkrPrice(quotedItem.line_total_minor) : "—"}
+                {quote && quotedItem ? formatLkrPrice(quotedItem.line_total_minor) : "Updating…"}
               </div>
               <button
+                aria-label={`Remove ${quotedItem?.product_title ?? "selected design"} from bag`}
                 className="text-button cart-item__remove"
                 onClick={() => removeItem(item.variantId)}
                 type="button"
               >
-                Remove
+                <X aria-hidden="true" size={17} />
+                <span className="visually-hidden">Remove</span>
               </button>
             </article>
           );

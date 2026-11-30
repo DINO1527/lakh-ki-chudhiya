@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import { StorefrontIcon } from "@/components/storefront/storefront-icon";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { CommerceToolbar } from "@/components/storefront/commerce-toolbar";
+import { ShopControls } from "@/features/products/components/shop-controls";
+import styles from "@/features/products/components/shop-experience.module.css";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CatalogueNotice } from "@/features/products/components/catalogue-notice";
 import { CataloguePagination } from "@/features/products/components/catalogue-pagination";
 import { ProductGrid } from "@/features/products/components/product-card";
 import { OfferCarousel } from "@/features/promotions/components/offer-carousel";
 import {
+  PRODUCTS_PER_PAGE,
   buildCataloguePageHref,
   normalizeCatalogueFilters,
   type CatalogueSearchParams,
@@ -35,32 +41,33 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   const selectedCollection = result.status === "ready" ? result.data.selectedCollection : null;
 
   return (
-    <main className="page-shell shop-page" id="main-content">
-      <section aria-labelledby="shop-title" className="shop-intro shop-intro--compact">
-        <div className="shop-intro__copy">
-          <p className="eyebrow">Find your Lacora</p>
-          <h1 className="page-heading" id="shop-title">
-            {selectedCollection ? selectedCollection.name : "A set for your story"}
-          </h1>
-          <p className="page-intro">
-            Browse handcrafted designs by collection, size, or name. Every listing includes clear
-            set details and current availability.
-          </p>
-          <div className="shop-intro__links">
-            <Link className="button button--primary" href="#published-designs">
-              Explore designs <span aria-hidden="true">↓</span>
-            </Link>
-            <Link className="button button--quiet" href="/size-guide">
-              Find your size
-            </Link>
-          </div>
+    <main className={`page-shell shop-page ${styles.shopPage}`} id="main-content">
+      <CommerceToolbar />
+      <header className={styles.shopHeader}>
+        <div>
+          <p className="eyebrow">Colour. Craft. Character.</p>
+          <h1 id="shop-title">{selectedCollection?.name ?? "The bangle edit."}</h1>
         </div>
-      </section>
+        <Link href="/size-guide">
+          Find your fit <ArrowUpRight aria-hidden="true" size={17} />
+        </Link>
+      </header>
 
       {result.status === "ready" ? (
         <>
-          <OfferCarousel offers={result.data.offers} />
-
+          <ShopControls
+            collections={result.data.collections}
+            filters={filters}
+            key={JSON.stringify(filters)}
+            sizeCodes={result.data.filterOptions.sizeCodes}
+          />
+          <div className={styles.offers}>
+            <OfferCarousel
+              compact
+              offers={result.data.offers}
+              returnTo={buildCataloguePageHref(filters, filters.page)}
+            />
+          </div>
           {result.data.collections.length > 0 && (
             <nav
               aria-label="Shop by collection"
@@ -72,7 +79,10 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
                 className="shop-collection-nav__link"
                 href={buildCataloguePageHref({ ...filters, collectionSlug: "" }, 1)}
               >
-                All designs
+                <span className={styles.collectionImage}>
+                  <StorefrontIcon name="grid" size={23} />
+                </span>
+                <span className={styles.collectionName}>All designs</span>
               </Link>
               {result.data.collections.map((collection) => (
                 <Link
@@ -81,76 +91,18 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
                   href={buildCataloguePageHref({ ...filters, collectionSlug: collection.slug }, 1)}
                   key={collection.id}
                 >
-                  {collection.name}
+                  <span className={styles.collectionImage}>
+                    {collection.images[0] ? (
+                      <Image alt="" fill sizes="56px" src={collection.images[0].url} unoptimized />
+                    ) : (
+                      <StorefrontIcon name="gem" size={23} />
+                    )}
+                  </span>
+                  <span className={styles.collectionName}>{collection.name}</span>
                 </Link>
               ))}
             </nav>
           )}
-
-          <form action="/shop" className="catalogue-filters shop-filters" method="get">
-            <div className="shop-filters__heading">
-              <div className="shop-filters__title">
-                <span aria-hidden="true" className="shop-filters__title-icon">
-                  <SlidersHorizontal size={19} strokeWidth={1.8} />
-                </span>
-                <span>
-                  <p className="eyebrow">Your way to browse</p>
-                  <h2>Find a design</h2>
-                </span>
-              </div>
-              {(filters.search ||
-                filters.collectionSlug ||
-                filters.sizeCode ||
-                filters.sort !== "featured") && (
-                <Link className="shop-filters__clear" href="/shop">
-                  <X aria-hidden="true" size={16} strokeWidth={1.8} />
-                  Clear filters
-                </Link>
-              )}
-            </div>
-            <div className="shop-filters__fields">
-              {filters.collectionSlug ? (
-                <input name="collection" type="hidden" value={filters.collectionSlug} />
-              ) : null}
-              <div className="catalogue-filters__field shop-search-field">
-                <label htmlFor="catalogue-search">Search designs</label>
-                <div className="shop-search-field__control">
-                  <Search aria-hidden="true" size={18} strokeWidth={1.8} />
-                  <input
-                    autoComplete="off"
-                    defaultValue={filters.search}
-                    id="catalogue-search"
-                    maxLength={80}
-                    name="q"
-                    placeholder="Colour, style, or name"
-                    type="search"
-                  />
-                </div>
-              </div>
-              <div className="catalogue-filters__field">
-                <label htmlFor="catalogue-size">Available size</label>
-                <select defaultValue={filters.sizeCode} id="catalogue-size" name="size">
-                  <option value="">All sizes</option>
-                  {result.data.filterOptions.sizeCodes.map((sizeCode) => (
-                    <option key={sizeCode} value={sizeCode}>
-                      {sizeCode}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="catalogue-filters__field">
-                <label htmlFor="catalogue-sort">Sort by</label>
-                <select defaultValue={filters.sort} id="catalogue-sort" name="sort">
-                  <option value="featured">Featured</option>
-                  <option value="name">Name</option>
-                </select>
-              </div>
-              <button className="button button--primary catalogue-filters__submit" type="submit">
-                <Search aria-hidden="true" size={17} strokeWidth={1.9} />
-                Apply filters
-              </button>
-            </div>
-          </form>
 
           <section
             aria-labelledby="published-designs-heading"
@@ -159,18 +111,24 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
           >
             <div className="shop-results__heading">
               <div>
-                <p className="eyebrow">Lacora catalogue</p>
                 <h2 id="published-designs-heading">
-                  {result.data.selectedCollection ? "In this collection" : "Published designs"}
+                  {result.data.selectedCollection ? "In this collection" : "Explore the edit"}
                 </h2>
               </div>
               <p aria-live="polite" className="catalogue-result-count" role="status">
+                {result.data.totalCount > 0
+                  ? `${(filters.page - 1) * PRODUCTS_PER_PAGE + 1}–${Math.min(filters.page * PRODUCTS_PER_PAGE, result.data.totalCount)} of `
+                  : ""}
                 {result.data.totalCount} {result.data.totalCount === 1 ? "design" : "designs"}
               </p>
             </div>
 
             {result.data.products.length > 0 ? (
-              <ProductGrid priorityFirstImage products={result.data.products} />
+              <ProductGrid
+                priorityFirstImage
+                products={result.data.products}
+                returnTo={buildCataloguePageHref(filters, filters.page)}
+              />
             ) : (
               <EmptyState title="No published designs match those filters">
                 Clear the search or choose another collection. You can also read the{" "}
