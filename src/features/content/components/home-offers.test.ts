@@ -21,8 +21,9 @@ describe("homepage offer presentation", () => {
   });
   it("renders one offer once, with all eligibility and expiry details", () => {
     const html = renderToStaticMarkup(createElement(HomeOffers, { offers: [offer] }));
-    expect(html).toContain('data-offer-layout="single"');
-    expect(html.match(/The burgundy edit/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Current offers"');
+    expect(html).toContain('aria-label="The burgundy edit"');
+    expect(html).not.toContain("% OFF</span>");
     expect(html).toContain(
       "Save 12.5% when you buy 2 or more complete sets from the Burgundy collection.",
     );
@@ -30,7 +31,7 @@ describe("homepage offer presentation", () => {
     expect(html).toContain("/shop?collection=burgundy");
     expect(html).not.toContain("data-rail-copy");
   });
-  it("renders two offers without carousel duplicates and preserves product targets", () => {
+  it("shows only one banner at a time and preserves product targets", () => {
     const html = renderToStaticMarkup(
       createElement(HomeOffers, {
         offers: [
@@ -45,8 +46,11 @@ describe("homepage offer presentation", () => {
         ],
       }),
     );
-    expect(html).toContain('data-offer-layout="pair"');
-    expect(html.match(/data-cinematic-card/g)).toHaveLength(2);
+    expect(html.match(/aria-roledescription="slide"/g)).toHaveLength(2);
+    expect(html.match(/hidden=""/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Show offer 2"');
+    expect(html).not.toContain('aria-label="Next offer"');
+    expect(html).not.toContain('aria-label="Pause offers"');
     expect(html).toContain("/products/white-circles");
     expect(html).not.toContain("data-rail-copy");
   });

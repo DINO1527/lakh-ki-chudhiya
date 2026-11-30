@@ -6,7 +6,7 @@
   min-height: 52rem;
   padding: var(--home-section-space) var(--home-gutter) 3rem;
   overflow: clip;
-  background: radial-gradient(ellipse at 73% 45%, #fff 0%, var(--editorial-surface) 75%);
+  background: radial-gradient(ellipse at 25% 45%, #fff 0%, var(--editorial-surface) 75%);
   color: var(--editorial-ink);
 }
 .vectors {
@@ -15,6 +15,7 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  transform: scaleX(-1);
   z-index: -1;
 }
 .copy {
@@ -22,6 +23,7 @@
   z-index: 2;
   width: 46%;
   max-width: 40rem;
+  margin-left: 54%;
 }
 .eyebrow {
   font-size: 0.6rem;
@@ -84,11 +86,11 @@
 }
 .art {
   position: absolute;
-  width: 76vw;
-  height: 65vw;
-  max-height: 60rem;
-  right: -24vw;
-  bottom: -7rem;
+  width: min(44vw, 44rem);
+  height: min(44vw, 44rem);
+  left: 3vw;
+  top: 50%;
+  margin-top: max(-22vw, -22rem);
   transform-origin: 50% 65%;
   pointer-events: none;
   z-index: 1;
@@ -107,13 +109,13 @@
 .front {
   width: 73%;
   left: 0;
-  bottom: 0;
+  bottom: 8%;
   filter: drop-shadow(0.7rem 1.4rem 1.4rem #2a0d123d);
 }
 .caption {
   position: relative;
   z-index: 2;
-  margin: 3rem 0 0;
+  margin: 3rem 0 0 54%;
   font-size: 0.48rem;
   letter-spacing: 0.16em;
   color: #765360;
@@ -123,18 +125,18 @@
     min-height: 60rem;
   }
   .art {
-    right: -19vw;
-    width: 70vw;
+    width: 44rem;
   }
 }
 @media (max-width: 56rem) {
   .section {
     min-height: 0;
-    padding-bottom: 0;
+    padding-bottom: 2rem;
   }
   .copy {
     width: 100%;
     max-width: 38rem;
+    margin-left: 0;
   }
   .copy h2 {
     font-size: clamp(2.8rem, 9vw, 4.6rem);
@@ -148,12 +150,12 @@
   }
   .art {
     position: relative;
-    width: 135%;
-    height: 100vw;
-    max-height: 36rem;
-    right: auto;
-    bottom: auto;
-    margin: 0 -30% -4rem 0;
+    width: min(100%, 34rem);
+    height: min(88vw, 34rem);
+    max-height: none;
+    left: auto;
+    top: auto;
+    margin: 2rem 0 0;
   }
   .rear {
     top: 0;
@@ -161,15 +163,14 @@
   }
   .front {
     bottom: 0;
-    left: -1%;
+    left: 0;
     width: 77%;
   }
   .caption {
-    position: absolute;
-    bottom: 1.2rem;
-    left: var(--home-gutter);
+    position: relative;
+    margin: 1rem 0 0;
     font-size: 0.42rem;
-    max-width: 15ch;
+    max-width: none;
     line-height: 1.8;
   }
 }
