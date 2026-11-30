@@ -1,5 +1,26 @@
 # Development progress
 
+### 2026-11-30 — Dots-only offers and PR preparation
+
+- Owner requested the final homepage branch be committed and opened against `dev`. Replaced the offers carousel arrow, counter and play/pause controls with centred dots, one per published offer. Dots have labelled 44px targets and an active state; choosing a dot, swiping or using keyboard arrows pauses autoplay. Reduced-motion, hover/focus and hidden-page safeguards remain.
+- Previous presentation-pass evidence: 125 tests, scoped ESLint, TypeScript, formatting and Next production build passed. Visual browser acceptance remains outstanding after preview connection timeouts. No deployment is included.
+
+### 2026-11-30 — Collection spacing, single offer banner and craft assets
+
+- Continued on the existing homepage polish branch, preserving the preceding owner-requested work. Tightened collection rail gaps and removed the desktop media height cap that left artwork narrower than its card slot. Corrected the overridden arrivals surface colour.
+- Offers now display one active 16:9 banner, without overlaid text, badges or gradients. Images use contain sizing on desktop and phones. Actual eligibility and expiry remain below each banner. Multiple offers cycle with reduced-motion-aware autoplay, visibility/hover/focus pausing, explicit pause/previous/next controls, keyboard arrows and touch swipes. Single offers omit controls; inactive slides and their links are hidden.
+- Replaced the workshop asset with the first supplied attachment and replaced the visible teal craft detail with the second attachment at `public/images/home/lacora-craft-detail.webp`. Optimized WebP sizes are 179,756 and 162,776 bytes; original attachments were preserved. Updated image alternatives and centred detail framing.
+- `pnpm test` passed (21 files / 125 tests), including updated offer visibility/terms/destination regressions. Browser inspection timed out before returning a tab; no new visual or physical-device acceptance is claimed.
+- Final checks passed: scoped ESLint on carousel/offers/page sections, `pnpm exec tsc --noEmit --incremental false`, changed-file Prettier, `git diff --check`, and `pnpm build` including compile, types and page generation. Worker runtime/build was not rerun. Changes remain local and undeployed.
+
+### 2026-11-30 — Homepage final presentation pass
+
+- Started fresh `codex/homepage-final-polish` from fetched `origin/dev` at `02ffc7a`, preserving unrelated untracked directories.
+- Reduced and contained Colour Studio's transparent bangle layers on the left, with right-side desktop copy, a bounded phone composition and mirrored background vector accents. Moved published offers directly after Colour Studio, switched offers and its navbar surface to burgundy/white, and corrected chapter numbering through collections, arrivals, craft, colour, offers and styling.
+- Removed visible hero preview and craft supplier disclaimer copy at the owner's request; accurate illustrative image alternatives remain. Added short scroll-distance reading holds to chapters on desktop and phones, with tall sections holding at their bottom so content remains reachable. Reduced motion skips these holds and existing choreography.
+- Browser inspection attempted twice on the existing localhost preview; both CUA calls timed out before returning a tab. No new visual, overflow, physical-device or frame-rate acceptance is claimed. No hosted content changes or deployment performed.
+- PASS: scoped ESLint across the five edited TSX components; changed-component Prettier checks after correcting the hero formatting; `pnpm exec tsc --noEmit --incremental false`; `pnpm test` (21 files / 125 tests); `pnpm build` (compile, TypeScript and route generation); `git diff --check`. A final CSS-only rose surface adjustment distinguishes arrivals from collections. Worker build/runtime was not rerun for this pass. Changes remain local on the fresh branch.
+
 **Last updated:** 2026-11-29
 
 **Current milestone:** Stage 5/6 — customer reviews and admin experience (in progress by owner direction; UAT schema and product workflow checks pass, broader authenticated and Worker runtime acceptance remains incomplete)

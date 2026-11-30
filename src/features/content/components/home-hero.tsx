@@ -56,11 +56,7 @@ export function HomeHero({ eyebrow, title, body, ctaLabel, ctaHref }: HomeHeroPr
           <BanglePoster className={styles.poster} />
         </div>
         <div className={styles.heroBottom}>
-          <span className={styles.edition}>
-            A STUDY IN COLOUR & FORM
-            <br />
-            <small>3D illustration · not an exact product preview</small>
-          </span>
+          <span className={styles.edition}>A STUDY IN COLOUR & FORM</span>
         </div>
       </section>
       <section
@@ -73,10 +69,10 @@ export function HomeHero({ eyebrow, title, body, ctaLabel, ctaHref }: HomeHeroPr
       >
         <div className={styles.chapterBreak} data-hero-break aria-hidden="true">
           <span>THE NEXT CHAPTER</span>
-          <span>01 / COLOUR IN MOTION</span>
+          <span>COLOUR IN MOTION</span>
         </div>
         <div className={styles.chapterHeading}>
-          <p className={styles.kicker}>01 / THE ART OF THE CIRCLE</p>
+          <p className={styles.kicker}>THE ART OF THE CIRCLE</p>
           <h2 id="sculpture-title" data-chapter-title>
             Extraordinary.
             <br />

@@ -9,12 +9,12 @@ export function HomeColourStudio() {
       className={styles.section}
       data-home-tone="light"
       data-nav-surface="#f7f1f3"
-      data-section-chapter="05"
+      data-section-chapter="04"
       aria-labelledby="colour-studio-title"
     >
       <HomeEditorialVectors variant="bangles" className={styles.vectors} />
       <div className={styles.copy}>
-        <p className={styles.eyebrow}>05 / THE COLOUR STUDIO</p>
+        <p className={styles.eyebrow}>04 / THE COLOUR STUDIO</p>
         <h2 id="colour-studio-title">
           A circle of colour.
           <br />
@@ -49,7 +49,7 @@ export function HomeColourStudio() {
           src="/images/home/lacora-bangle-rear.webp"
           width={560}
           height={552}
-          sizes="(max-width:900px) 64vw, 38vw"
+          sizes="(max-width:900px) 48vw, 24vw"
           alt=""
         />
         <Image
@@ -57,7 +57,7 @@ export function HomeColourStudio() {
           src="/images/home/lacora-bangle-front.webp"
           width={680}
           height={660}
-          sizes="(max-width:900px) 92vw, 52vw"
+          sizes="(max-width:900px) 68vw, 32vw"
           alt="Styling illustration of burgundy and white bangles"
         />
       </div>

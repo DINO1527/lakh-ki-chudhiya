@@ -1,65 +1,54 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, Tag } from "lucide-react";
-import { HomeRail } from "./home-rail";
+import { HomeOfferCarousel } from "./home-offer-carousel";
 import { describeOfferTerms, type PublicStorefrontOffer } from "../../products/domain/catalogue";
-import { getHomeOfferLayout } from "../domain/home-offer-layout";
 import styles from "./home-offers.module.css";
 export function HomeOffers({ offers }: { offers: readonly PublicStorefrontOffer[] }) {
   if (!offers.length) return null;
-  const layout = getHomeOfferLayout(offers.length);
   const cards = offers.map((offer) => (
-    <Link
-      className={styles.card}
-      data-cinematic-card
-      key={offer.id}
-      href={
-        offer.targetType === "product"
-          ? "/products/" + encodeURIComponent(offer.targetSlug)
-          : "/shop?collection=" + encodeURIComponent(offer.targetSlug)
-      }
-    >
-      <Image
-        fill
-        unoptimized
-        sizes={layout === "single" ? "90vw" : "(max-width:900px) 90vw, 44vw"}
-        src={offer.bannerImage?.url ?? "/brand/lacora-home-burgundy-story.webp"}
-        alt={offer.bannerImage?.altText ?? ""}
-      />
-      <span className={styles.tag}>
-        <Tag size={12} aria-hidden="true" /> {offer.discountBasisPoints / 100}% OFF
-      </span>
-      <div className={styles.content}>
-        <p className={styles.label}>THE OFFER EDIT</p>
-        <h3>{offer.name}</h3>
-        <p className={styles.terms}>{describeOfferTerms(offer)}</p>
-        <div className={styles.footer}>
+    <figure className={styles.slide} key={offer.id}>
+      <Link
+        className={styles.card}
+        aria-label={offer.name}
+        href={
+          offer.targetType === "product"
+            ? "/products/" + encodeURIComponent(offer.targetSlug)
+            : "/shop?collection=" + encodeURIComponent(offer.targetSlug)
+        }
+      >
+        <Image
+          fill
+          unoptimized
+          sizes="(max-width: 900px) 90vw, 80vw"
+          src={offer.bannerImage?.url ?? "/brand/lacora-home-burgundy-story.webp"}
+          alt={offer.bannerImage?.altText ?? offer.name}
+        />
+      </Link>
+      <figcaption className={styles.caption}>
+        <span>{describeOfferTerms(offer)}</span>
+        {offer.endsAt && (
           <span>
-            {offer.endsAt
-              ? "Until " +
-                new Intl.DateTimeFormat("en-LK", {
-                  dateStyle: "medium",
-                  timeZone: "Asia/Colombo",
-                }).format(new Date(offer.endsAt))
-              : "Explore the details"}
+            {"Until " +
+              new Intl.DateTimeFormat("en-LK", {
+                dateStyle: "medium",
+                timeZone: "Asia/Colombo",
+              }).format(new Date(offer.endsAt))}
           </span>
-          <span className={styles.arrow}>
-            <ArrowUpRight size={20} aria-hidden="true" />
-          </span>
-        </div>
-      </div>
-    </Link>
+        )}
+      </figcaption>
+    </figure>
   ));
   return (
     <section
       className={styles.offers}
-      data-home-tone="light"
+      data-home-tone="dark"
+      data-nav-surface="#500d1b"
       aria-labelledby="offers-title"
-      data-section-chapter="03"
+      data-section-chapter="05"
     >
       <div className={styles.heading}>
         <div>
-          <p className={styles.eyebrow}>03 / THE OFFER EDIT</p>
+          <p className={styles.eyebrow}>05 / THE OFFER EDIT</p>
           <h2 id="offers-title">
             More to
             <br />
@@ -72,13 +61,7 @@ export function HomeOffers({ offers }: { offers: readonly PublicStorefrontOffer[
           Find an offer that feels like you.
         </p>
       </div>
-      {layout === "rail" ? (
-        <HomeRail label="offers">{cards}</HomeRail>
-      ) : (
-        <div className={styles.grid} data-offer-layout={layout}>
-          {cards}
-        </div>
-      )}
+      <HomeOfferCarousel>{cards}</HomeOfferCarousel>
     </section>
   );
 }

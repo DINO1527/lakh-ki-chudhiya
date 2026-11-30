@@ -6,6 +6,9 @@
   color: var(--color-brand);
   background: var(--color-surface);
 }
+.arrivals {
+  background: var(--color-photo-warm);
+}
 .eyebrow {
   margin: 0;
   font: 600 0.65rem/1.6 var(--font-body);
@@ -129,7 +132,7 @@
   border-radius: 0.25rem;
 }
 .storyDetail img {
-  object-position: 90% center;
+  object-position: center;
 }
 @media (max-width: 56rem) {
   .story {
@@ -194,7 +197,7 @@
   border-radius: 2.5rem 2.5rem 0 0;
 }
 .arrivals {
-  background: #fff;
+  background: var(--color-photo-warm);
 }
 .sectionHeading {
   margin-bottom: 2.5rem;
@@ -208,7 +211,6 @@
 }
 .collectionImage {
   aspect-ratio: 4/5;
-  max-height: 48svh;
   border-radius: 0.5rem;
   box-shadow: 0 1.3rem 2rem -0.9rem #500d1b20;
 }

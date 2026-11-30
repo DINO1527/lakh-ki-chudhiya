@@ -204,6 +204,18 @@ export function HomeMotion({ children }: { children: ReactNode }) {
               },
             );
           });
+          // Brief reading holds, including on phones; tall chapters stop at their end.
+          el.querySelectorAll<HTMLElement>("[data-section-chapter]").forEach((section) => {
+            ScrollTrigger.create({
+              trigger: section,
+              start: () =>
+                section.scrollHeight <= innerHeight - 108 ? "top 108px" : "bottom bottom",
+              end: () => "+=" + Math.round(innerHeight * (desktop ? 0.22 : 0.12)),
+              pin: true,
+              pinSpacing: true,
+              invalidateOnRefresh: true,
+            });
+          });
           gsap.to("[data-hero-copy]", {
             y: desktop ? -65 : -30,
             opacity: 0.2,
