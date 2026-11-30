@@ -108,30 +108,35 @@ export function HomePageSections({
           <p className={styles.empty}>New designs will appear here when published.</p>
         )}
       </section>
-      {catalogue && <HomeOffers offers={catalogue.offers} />}
       <section
         className={styles.story}
         data-home-tone="dark"
         id="craftsmanship"
-        data-section-chapter="04"
+        data-section-chapter="03"
         aria-labelledby="craftsmanship-title"
       >
         <ScrollReveal className={styles.storyImages}>
           <div className={styles.storyLarge} data-cinematic-image>
             <Image
               src="/images/home/handcrafted-lac-bangle-workshop.webp"
-              alt="Illustration of traditional lac bangle craftsmanship at a workbench."
+              alt="Lac bangles being shaped by hand at a workshop bench"
               fill
               unoptimized
               sizes="(max-width: 768px) 90vw, 50vw"
             />
           </div>
           <div className={styles.storyDetail}>
-            <Image src="/brand/lacora-colour-teal.webp" alt="" fill unoptimized sizes="35vw" />
+            <Image
+              src="/images/home/lacora-craft-detail.webp"
+              alt="Hands finishing the surface of a patterned lac bangle"
+              fill
+              unoptimized
+              sizes="35vw"
+            />
           </div>
         </ScrollReveal>
         <ScrollReveal className={styles.storyCopy}>
-          <p className={styles.eyebrow}>THE ART OF LAC / COLOUR. CRAFT. CHARACTER.</p>
+          <p className={styles.eyebrow}>03 / THE ART OF LAC</p>
           <h2 id="craftsmanship-title">
             Made with
             <br />
@@ -145,12 +150,10 @@ export function HomePageSections({
           <Link href="/shop">
             Find your own story <ArrowUpRight size={19} />
           </Link>
-          <small>
-            Craft imagery is illustrative and does not depict a verified Lacora supplier.
-          </small>
         </ScrollReveal>
       </section>
       <HomeColourStudio />
+      {catalogue && <HomeOffers offers={catalogue.offers} />}
       <HomeStyleStory />
     </>
   );
