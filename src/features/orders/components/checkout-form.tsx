@@ -372,6 +372,11 @@ export function CheckoutForm({
           {submitting ? "Saving order…" : "Save order and continue"}
         </button>
         <p className="field-hint">This saves the order and quote. It does not reserve stock.</p>
+        <p className="field-hint">
+          Before ordering, read our <Link href="/policies/terms">terms & conditions</Link>,{" "}
+          <Link href="/policies/privacy">privacy policy</Link> and{" "}
+          <Link href="/policies/returns">returns & refunds policy</Link>.
+        </p>
       </form>
 
       <aside aria-labelledby="checkout-summary-title" className="cart-summary">
