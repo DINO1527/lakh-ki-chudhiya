@@ -1,0 +1,82 @@
+.page {
+  padding-bottom: clamp(5rem, 8vw, 8rem);
+}
+
+.page > :global(.page-heading),
+.page > :global(.page-intro) {
+  max-width: 48rem;
+}
+
+.reviewNotice {
+  max-width: 48rem;
+  margin: 1.5rem 0 0;
+  padding: 0.9rem 1.1rem;
+  border-left: 3px solid var(--color-brand);
+  background: var(--color-surface-raised);
+  color: var(--color-ink-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-block: 2rem 0;
+  padding-block: 1rem;
+  border-block: 1px solid var(--color-border-brand);
+}
+
+.navigation a,
+.contact a {
+  color: var(--color-brand);
+  text-underline-offset: 0.25em;
+}
+
+.navigation a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.content {
+  max-width: 48rem;
+  padding-top: 0.75rem;
+}
+
+.content section {
+  padding-block: 1.6rem;
+  border-bottom: 1px solid var(--color-border-brand);
+}
+
+.content h2,
+.contact h2 {
+  margin: 0 0 0.75rem;
+  color: var(--color-brand);
+  font: 400 clamp(1.45rem, 3vw, 2rem) / 1.2 var(--font-display);
+}
+
+.content p,
+.content li,
+.contact p {
+  color: var(--color-ink-muted);
+  font-size: 0.96rem;
+  line-height: 1.75;
+}
+
+.content p,
+.contact p {
+  margin-block: 0.7rem;
+}
+
+.content ul {
+  padding-left: 1.4rem;
+}
+
+.contact {
+  max-width: 48rem;
+  margin-top: 2.5rem;
+  padding: 1.5rem;
+  background: var(--color-surface-raised);
+}
