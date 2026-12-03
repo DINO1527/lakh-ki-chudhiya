@@ -1,5 +1,13 @@
 # Development progress
 
+### 2026-12-03 — Cumulative order progress and action feedback
+
+- Started a fresh `codex/admin-order-bulk-workflow` checkout from latest `origin/dev` (`bbaad7c`, including PR #42). Copied only ignored local `.env.local` and `.dev.vars` into the worktree; no env values were committed.
+- On the authenticated local Worker preview at `localhost:3000`, read-only review confirmed the Orders, Products, Inventory, Collections and Offers routes load, plus product, collection and offer creation forms. The stock adjustment, delivery-fee, refund, return-inspection and order-status controls render. No order, payment, stock or return form was submitted.
+- Before the migration push, the preview server logged `PGRST202` while resolving `get_admin_actor_emails` for the inventory audit list. The authenticated project list and migration history identified `lakh-ki-chudhiya-uat` and four pending admin/staff/order/inventory migrations. The owner approved those exact migrations; the dry run showed only those four files, and CLI 3.2.0 applied them with `--include-all` because the 20261127 staff function migration was older than remote history. A follow-up migration list confirmed all four versions are recorded remotely. Live was not targeted. Reloaded Orders and Inventory routes on localhost:3000; the inventory audit actors now resolve. No order or stock action was submitted. Closing valid action dialogs now reveals saved/error notices; missing-function errors share explicit migration feedback.
+- Added a checkbox workflow that saves a chosen stage and every earlier stage in one transactional RPC. Choosing Delivered sequentially confirms/reserves, prepares, packs, dispatches/consumes stock and records delivery. The UI warns to choose Delivered only after customer receipt; payment remains separate. Updated the rollback SQL scenario to cover pending-to-delivered transitions, direct-jump rejection and replay.
+- PASS: `pnpm test` — 250 tests / 37 files; `pnpm lint`; `pnpm exec tsc --noEmit --incremental false`; `pnpm format:check`; `git diff --check`; `pnpm cf:build`; and `ADMIN_PREVIEW_URL=http://localhost:3000 node scripts/check-admin-worker-preview.mjs`. Authenticated Worker preview review confirmed catalogue/order routes load and selecting Mark delivered checks all earlier steps. No order or stock form was submitted. SQL tests remain unrun because they require an approved disposable database/staff fixture; no order or stock rows were changed and live was not targeted. The local Worker preview is kept on port 3000.
+
 ### 2026-12-03 — White page canvas, fulfilment progress and delivery review reminders
 
 - Continued the existing local `codex/auth-experience-security` checkout. Browser inspection confirmed the root canvas remained `rgb(255, 245, 228)` even where account panels and body were white. Set the shared base surfaces and storefront canvas to white; contain child margins and cover the viewport so bottom scroll space stays white. Preserved the burgundy home scene and footer.
@@ -844,7 +852,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - PASS: `pnpm lint`, `pnpm typecheck`, `pnpm test` (22 files / 129 tests), `pnpm format:check`, `pnpm build` and `git diff --check`. Production server HTTP checks returned 200 for home and all three policies, with all footer policy links present and the support email on each policy page. Browser review at 390px showed no horizontal overflow (375px client and scroll widths), readable headings and navigation; the policy navigation opened the Privacy page.
 - BLOCKED in local Windows packaging: `pnpm cf:build` completed its Next build and route generation, then OpenNext failed creating a middleware symlink with `EPERM`. No Worker preview or hosted deployment was run. No order, payment, migration, commit, push or PR was created.
 
-
 ### 2026-12-03 — Authentication UI and security hardening (local)
 
 - Owner requested a fresh checkout from dev plus responsive burgundy/white animated storefront and admin authentication, email/SSO handling and a security checklist. Fetched origin/dev and created codex/auth-experience-security at 1b3100d. Existing untracked .worktrees/, .codex-release-prep/, .corepack/ and .pnpm-store/ were preserved. No commit, push, PR, merge, deployment, account creation, email send, database migration or hosted configuration write.
@@ -867,7 +874,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - PASS: signup mismatch remains on the form with visible feedback; password visibility changes the field type and control state. Final label markup removes the visibility button from the input's accessible name. Inspected storefront signup at 390px, login at 768px and staff login at 320px/1440px. Settled DOM checks found no overflow at signup 390px (375/375), staff 320px (305/305), staff 1024px (1024/1024), staff 1440px (1425/1425), login 768px (753/753) and login 1024px (1009/1009). Immediate resize-loop snapshots were stale and are not counted as six-width acceptance. Final preview error log capture returned no errors. Viewport override reset and login tab retained.
 - PASS: Invoke-WebRequest checks returned 200 and private no-store cache headers for /account/login, /account/register, /admin/login, /account/forgot-password, /account/reset-password and /auth/signed-out; /auth/callback without a code returned 307 to the generic callback error. All returned HSTS. Logout returned Clear-Site-Data for cache/storage. These are local HTTP checks; no logout was performed on an authenticated browser account.
 - NOT VERIFIED: real SMTP/confirmation/reset delivery, enabled Google round trip, same-email provider account-ID continuity, actual token expiry/refresh/link replay, cross-tab logout/cache isolation, two-customer RLS/direct-API tests, hosted TLS/HTTPS redirects, Worker rate limits, automated axe/Lighthouse, physical devices, OS reduced-motion/JS-disabled runs and tenth-speed animation playback. Existing RLS/role/query patterns were source-reviewed only. No stage or release acceptance marked complete; hosted settings and test steps are explicit in AUTH_SECURITY.md.
-
 
 ### 2026-12-03 — Mobile account workspace and Google identification (local follow-up)
 
@@ -896,7 +902,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - Final settled overflow checks: overview 390px client/scroll 375/375; security 320px 305/305 and 1440px 1425/1425; overview 768px 753/753 and 1440px 1425/1425. Reviewed phone screenshots for all four sections and desktop account/security screenshots. Final DOM verification confirms white submit text on burgundy, the marketing footer display none, and zero captured browser error logs. Viewport override reset, temporary login-check tab closed, and final preview retained on account overview at 127.0.0.1:3010/account.
 - Not run: physical-device, automated axe/Lighthouse, OS reduced-motion/slow-motion playback, network-failure browser injection, valid save/password-change browser tests, multiple-account cache/RLS regression, actual multi-page history (the existing account has six orders), or a Google OAuth round trip. Source/tests cover the corresponding guards; no stage or release completion is claimed.
 
-
 ### 2026-12-03 — Order details and professional review workflow (local)
 
 - Continued the owner-requested order/review refinement on codex/auth-experience-security, preserving all earlier uncommitted work and unrelated untracked directories. No commit, push, PR, deployment, migration, hosted setting change, order mutation, review submission/moderation or WhatsApp message.
@@ -919,7 +924,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - New-review checks on an existing unreviewed delivered item: initial rating unselected and count zero; empty Submit focused the first star and explained the missing rating; selecting three stars then submitting with no comment focused the textarea and showed the character rule. Cancel returned to Not reviewed, without creating a review. Valid save success, transport-error recovery and repeated-save handling were exercised with unit mocks, not hosted writes.
 - Responsive evidence: phone order/history/review screenshots at 390px; an open five-star editor at 320px fits within 305px client/scroll width; 390px history/detail client/scroll 375/375; tablet details at 768px 753/753; details at 1024px 1009/1009 and desktop at 1440px 1425/1425. Final browser error-log capture was empty. Viewport override reset and the final loaded order-details tab retained with editors closed.
 - Not run: valid hosted review writes, concurrent SQL/RPC submissions, provider/session expiry browser injection, clipboard permission-failure browser test, automated axe/Lighthouse, physical-device, OS reduced-motion, JS-disabled or slow-motion playback checks. The existing database uniqueness/RLS/eligibility controls were source-reviewed, not altered or re-certified. No stage/release gate marked complete.
-
 
 ### 2026-12-03 — Admin stock, fulfilment and feedback experience (local)
 

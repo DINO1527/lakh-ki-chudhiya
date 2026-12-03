@@ -39,7 +39,7 @@ export async function transitionOrderStatus(formData: FormData): Promise<never> 
       adminOrderResultHref(
         formData,
         "error",
-        error.code === "PGRST202" || error.code === "42883"
+        missingDatabaseFunction(error.code)
           ? "database_update"
           : error.code === "40001"
             ? "stale"
@@ -66,7 +66,13 @@ export async function setOrderDeliveryFee(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("setOrderDeliveryFee", "orders", error.code);
-    redirect(adminOrderResultHref(formData, "error", "delivery"));
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "delivery",
+      ),
+    );
   }
   revalidatePath("/admin/orders");
   revalidatePath("/account/orders");
@@ -84,7 +90,13 @@ export async function markOrderDeliveryFailed(formData: FormData): Promise<never
   });
   if (error) {
     logAdminActionFailure("markOrderDeliveryFailed", "orders", error.code);
-    redirect(adminOrderResultHref(formData, "error", "delivery_failed"));
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "delivery_failed",
+      ),
+    );
   }
   revalidateOrderViews();
   redirect(adminOrderResultHref(formData, "saved", "delivery_failed"));
@@ -105,7 +117,13 @@ export async function recordOrderPayment(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("recordOrderPayment", "orders", error.code);
-    redirect(adminOrderResultHref(formData, "error", "payment"));
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "payment",
+      ),
+    );
   }
   revalidateOrderViews();
   redirect(adminOrderResultHref(formData, "saved", "payment"));
@@ -126,7 +144,13 @@ export async function recordOrderRefund(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("recordOrderRefund", "orders", error.code);
-    redirect(adminOrderResultHref(formData, "error", "refund"));
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "refund",
+      ),
+    );
   }
   revalidateOrderViews();
   redirect(adminOrderResultHref(formData, "saved", "refund"));
@@ -166,7 +190,13 @@ export async function inspectReturn(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("inspectReturn", "return_inspections", error.code);
-    redirect(adminOrderResultHref(formData, "error", "inspection"));
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "inspection",
+      ),
+    );
   }
   revalidateOrderViews();
   redirect(adminOrderResultHref(formData, "saved", "inspection"));
@@ -182,4 +212,8 @@ function revalidateOrderViews(): void {
   revalidatePath("/shop");
   revalidatePath("/products/[slug]", "page");
   revalidatePath("/");
+}
+
+function missingDatabaseFunction(code: string | null | undefined): boolean {
+  return code === "PGRST202" || code === "42883";
 }
