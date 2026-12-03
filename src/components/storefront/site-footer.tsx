@@ -50,6 +50,12 @@ export function SiteFooter() {
             <Link href="/#craftsmanship">Our craftsmanship</Link>
             <Link href="/#sculpture-chapter">The art of lac</Link>
           </nav>
+          <nav aria-label="Policy links">
+            <h3>Policies</h3>
+            <Link href="/policies/returns">Returns & refunds</Link>
+            <Link href="/policies/privacy">Privacy policy</Link>
+            <Link href="/policies/terms">Terms & conditions</Link>
+          </nav>
         </div>
         <div className={styles.signature} aria-hidden="true">
           LACORA<span>✳</span>

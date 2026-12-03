@@ -27,6 +27,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/admin") ||
     url.pathname.startsWith("/account") ||
+    url.pathname.startsWith("/auth/") ||
+    url.pathname === "/cart" ||
     url.pathname.startsWith("/checkout") ||
     url.pathname.startsWith("/order/") ||
     request.headers.has("authorization") ||

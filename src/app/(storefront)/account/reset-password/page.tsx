@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { AuthShell } from "@/features/customers/components/auth-shell";
+import { AuthForm } from "@/features/customers/components/auth-form";
 import { setPasswordFromRecovery } from "@/features/customers/server/auth-actions";
 
 export const dynamic = "force-dynamic";
@@ -13,42 +16,22 @@ export default async function ResetPasswordPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const error = first(params.error);
   return (
-    <main className="page-shell account-page" id="main-content">
-      <p className="eyebrow">Account recovery</p>
-      <h1 className="page-heading">Choose a new password</h1>
+    <AuthShell
+      title="Choose a new password."
+      description="Give your account a fresh password that only you know."
+    >
       {error && (
         <p className="form-message form-message--error" role="alert">
-          The reset link may have expired. Request a new one and try again.
+          {error === "rate-limit"
+            ? "Too many requests. Wait a minute, then try again."
+            : "The reset link may have expired. Request a new one and try again."}
         </p>
       )}
-      <form action={setPasswordFromRecovery} className="account-form">
-        <label>
-          New password
-          <input
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
-            name="new_password"
-            required
-            type="password"
-          />
-        </label>
-        <label>
-          Confirm new password
-          <input
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
-            name="confirm_password"
-            required
-            type="password"
-          />
-        </label>
-        <button className="button button--primary" type="submit">
-          Save password
-        </button>
-      </form>
-    </main>
+      <AuthForm action={setPasswordFromRecovery} mode="reset" />
+      <p className="account-links">
+        <Link href="/account/forgot-password">Request a new reset link</Link>
+      </p>
+    </AuthShell>
   );
 }
 

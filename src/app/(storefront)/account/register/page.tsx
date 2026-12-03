@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/features/customers/components/auth-shell";
+import { AuthForm } from "@/features/customers/components/auth-form";
 import Link from "next/link";
-import { registerCustomer } from "@/features/customers/server/auth-actions";
+import {
+  registerCustomer,
+  resendCustomerConfirmation,
+} from "@/features/customers/server/auth-actions";
+import { safeCustomerReturnPath } from "@/features/customers/domain/auth-navigation";
+import { GoogleSignInOption } from "@/features/customers/components/google-sign-in-option";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -14,56 +21,65 @@ export default async function CustomerRegisterPage({ searchParams }: PageProps) 
   const params = await searchParams;
   const error = first(params.error);
   const status = first(params.status);
+  const next = safeCustomerReturnPath(first(params.next));
+  const resent = first(params.resent) === "1";
   return (
-    <main className="page-shell account-page" id="main-content">
-      <p className="eyebrow">Customer account</p>
-      <h1 className="page-heading">Create an account</h1>
-      <p className="page-intro">Use an email address you can access to receive account messages.</p>
+    <AuthShell
+      title="Make it yours."
+      description="Create your account and keep your favourite finds close."
+    >
       {status === "check-email" && (
         <p className="form-message" role="status">
-          Check your email to finish creating the account. If mail delivery is not configured, ask
-          the store owner to set up the account.
+          {resent
+            ? "If that address is waiting for confirmation, a new verification link has been requested."
+            : "If that address can be registered, a verification link will be sent when email delivery is configured."}
         </p>
       )}
       {error && (
         <p className="form-message form-message--error" role="alert">
-          {error === "setup"
-            ? "Customer registration is not configured yet."
-            : "We could not create the account. Check the details or try signing in."}
+          {registrationErrorMessage(error)}
         </p>
       )}
-      <form action={registerCustomer} className="account-form">
-        <label>
-          Name
-          <input autoComplete="name" maxLength={120} name="full_name" required />
-        </label>
-        <label>
-          Email
-          <input autoComplete="email" maxLength={254} name="email" required type="email" />
-        </label>
-        <label>
-          Password
-          <input
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
-            name="password"
-            required
-            type="password"
-          />
-          <span className="field-hint">Use at least 12 characters.</span>
-        </label>
-        <button className="button button--primary" type="submit">
-          Create account
-        </button>
-      </form>
-      <p className="account-links">
-        Already registered? <Link href="/account/login">Sign in</Link>
+      {status === "check-email" && (
+        <AuthForm action={resendCustomerConfirmation} mode="resend" next={next} />
+      )}
+      {status !== "check-email" && (
+        <AuthForm action={registerCustomer} mode="register" next={next} />
+      )}
+      <GoogleSignInOption next={next} />
+      <p className="auth-hint">
+        Already use Google with this email? Continue with Google. To add a password, use the
+        password reset link for the same email.
       </p>
-    </main>
+      <p className="account-links">
+        Already registered?{" "}
+        <Link
+          href={`/account/login${next === "/account" ? "" : `?next=${encodeURIComponent(next)}`}`}
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthShell>
   );
 }
 
 function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+function registrationErrorMessage(error: string): string {
+  switch (error) {
+    case "setup":
+      return "Registration links are not configured for this site. Please contact the store team.";
+    case "invalid":
+      return "Check your name, email and password. The password fields must match and contain at least 12 characters.";
+    case "password":
+      return "Choose a stronger password with at least 12 characters.";
+    case "rate-limit":
+      return "Too many account requests were made. Wait a little while, then try again.";
+    case "email-unavailable":
+      return "Email registration is currently unavailable. Please contact the store team.";
+    default:
+      return "We could not create the account. Check the details or try signing in. If this continues, the store team should check email and redirect settings in Supabase Auth.";
+  }
 }

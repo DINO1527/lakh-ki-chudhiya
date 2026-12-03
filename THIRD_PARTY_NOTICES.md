@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Google sign-in brand mark
+
+`public/brand/google-g.png` was downloaded on 2026-12-03 from Google's official [sign-in branding assets](https://developers.google.com/static/identity/images/g-logo.png). It is used unchanged to identify Google authentication. Google marks remain Google's trademarks; usage follows the [Sign in with Google branding guidelines](https://developers.google.com/identity/branding-guidelines). This attribution does not imply a general licence to use Google's trademarks or Google verification of this app.
+
 ## Supabase Postgres Best Practices agent skill
 
 Installed in `.agents/skills/supabase-postgres-best-practices/` from [`supabase/agent-skills` v0.1.9](https://github.com/supabase/agent-skills/releases/tag/v0.1.9), commit `544bfc5`. The skill metadata version is `1.1.1`. It is licensed under the MIT License.

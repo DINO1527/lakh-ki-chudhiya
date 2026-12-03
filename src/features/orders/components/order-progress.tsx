@@ -1,57 +1,71 @@
-const ORDER_STEPS = [
-  { status: "pending_confirmation", label: "Received" },
-  { status: "confirmed", label: "Confirmed" },
-  { status: "processing", label: "Preparing" },
-  { status: "packed", label: "Packed" },
-  { status: "dispatched", label: "Dispatched" },
-  { status: "delivered", label: "Delivered" },
-] as const;
-
-type OrderProgressProps = {
-  status: string;
-};
-
-export function OrderProgress({ status }: OrderProgressProps) {
-  const currentIndex = ORDER_STEPS.findIndex((step) => step.status === status);
-
-  if (currentIndex < 0) {
-    const label = status === "delivery_failed" ? "Delivery needs attention" : "Order cancelled";
-    const message =
-      status === "delivery_failed"
-        ? "The delivery was not completed. Contact the store if you need help with the next step."
-        : "This order has been cancelled. Its payment status is shown separately below.";
-    return (
-      <div className="order-progress order-progress--exception" role="status">
-        <strong>{label}</strong>
-        <p>{message}</p>
-      </div>
-    );
-  }
-
+import { Check, ChevronDown } from "lucide-react";
+import { orderPresentation } from "../domain/order-presentation";
+const ORDER_STEPS = ["Received", "Confirmed", "Preparing", "Packed", "Dispatched", "Delivered"];
+export function OrderProgress({ status }: Readonly<{ status: string }>) {
+  const presentation = orderPresentation(status);
+  if (presentation.step < 0)
+    return <p className="order-timeline-note">{presentation.description}</p>;
   return (
     <div className="order-progress">
-      <p className="order-progress__intro">
-        {status === "pending_confirmation"
-          ? "Your order is saved and waiting for the store to confirm availability and delivery."
-          : "Your order is moving through the steps below. Payment remains a separate status."}
-      </p>
-      <ol aria-label="Order fulfilment progress" className="order-progress__steps">
-        {ORDER_STEPS.map((step, index) => (
-          <li
-            aria-current={index === currentIndex ? "step" : undefined}
-            className="order-progress__step"
-            data-state={
-              index < currentIndex ? "complete" : index === currentIndex ? "current" : "upcoming"
-            }
-            key={step.status}
-          >
-            <span aria-hidden="true" className="order-progress__marker">
-              {index < currentIndex ? "✓" : index + 1}
-            </span>
-            <span>{step.label}</span>
-          </li>
+      <div className="order-progress-caption">
+        <strong>{presentation.label}</strong>
+        <span>
+          Stage {presentation.step + 1} of {ORDER_STEPS.length}
+        </span>
+      </div>
+      <div
+        className="order-progress-track"
+        role="progressbar"
+        aria-label="Order fulfilment stage"
+        aria-valuemin={1}
+        aria-valuemax={ORDER_STEPS.length}
+        aria-valuenow={presentation.step + 1}
+        aria-valuetext={presentation.label}
+      >
+        {ORDER_STEPS.map((label, index) => (
+          <span key={label} data-reached={index <= presentation.step} aria-hidden="true" />
         ))}
-      </ol>
+      </div>
+      <p className="order-progress-next">
+        {presentation.step === ORDER_STEPS.length - 1
+          ? "Delivery complete"
+          : "Next: " + ORDER_STEPS[presentation.step + 1]}
+      </p>
+      <details className="order-timeline-disclosure">
+        <summary>
+          View all stages
+          <ChevronDown aria-hidden="true" size={17} />
+        </summary>
+        <ol className="order-timeline" aria-label="Order fulfilment progress">
+          {ORDER_STEPS.map((label, index) => (
+            <li
+              key={label}
+              aria-current={index === presentation.step ? "step" : undefined}
+              data-state={
+                index < presentation.step
+                  ? "complete"
+                  : index === presentation.step
+                    ? "current"
+                    : "upcoming"
+              }
+            >
+              <span aria-hidden="true">
+                {index < presentation.step ? <Check size={15} /> : index + 1}
+              </span>
+              <div>
+                <strong>{label}</strong>
+                <small>
+                  {index < presentation.step
+                    ? "Completed"
+                    : index === presentation.step
+                      ? "Current stage"
+                      : "Not reached yet"}
+                </small>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </details>
     </div>
   );
 }
