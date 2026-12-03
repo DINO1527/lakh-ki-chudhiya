@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/features/customers/components/auth-shell";
+import { AuthForm } from "@/features/customers/components/auth-form";
 import Link from "next/link";
 import { requestCustomerPasswordReset } from "@/features/customers/server/auth-actions";
 
@@ -15,12 +17,17 @@ export default async function ForgotPasswordPage({ searchParams }: PageProps) {
   const sent = first(params.status) === "sent";
   const error = first(params.error);
   return (
-    <main className="page-shell account-page" id="main-content">
-      <p className="eyebrow">Account recovery</p>
-      <h1 className="page-heading">Reset your password</h1>
-      {error === "setup" && (
+    <AuthShell
+      title="A fresh start."
+      description="Enter your email and we’ll help you get back to your account."
+    >
+      {error && (
         <p className="form-message form-message--error" role="alert">
-          Password recovery links are not configured for this site. Please contact the store team.
+          {error === "rate-limit"
+            ? "Too many requests. Wait a minute, then try again."
+            : error === "setup"
+              ? "Password recovery links are not configured for this site. Please contact the store team."
+              : "The request could not be completed. Please try again."}
         </p>
       )}
       {sent ? (
@@ -29,20 +36,12 @@ export default async function ForgotPasswordPage({ searchParams }: PageProps) {
           configured.
         </p>
       ) : (
-        <form action={requestCustomerPasswordReset} className="account-form">
-          <label>
-            Email
-            <input autoComplete="email" maxLength={254} name="email" required type="email" />
-          </label>
-          <button className="button button--primary" type="submit">
-            Send reset link
-          </button>
-        </form>
+        <AuthForm action={requestCustomerPasswordReset} mode="forgot" />
       )}
       <Link className="text-link" href="/account/login">
         Return to sign in
       </Link>
-    </main>
+    </AuthShell>
   );
 }
 

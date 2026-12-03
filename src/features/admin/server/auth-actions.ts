@@ -1,19 +1,21 @@
 "use server";
 
+import { guardAuthAttempt } from "@/features/customers/server/auth-guard";
+import { validAuthEmail, validNewPassword } from "@/features/customers/domain/auth-validation";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { requireStaff } from "./access";
 
 export async function signInAdmin(formData: FormData): Promise<never> {
+  await guardAuthAttempt("/admin/login", formData.get("email"));
   if (!isSupabaseServerConfigured()) redirect("/admin/login?error=setup");
 
   const email = formData.get("email");
   const password = formData.get("password");
   if (
-    typeof email !== "string" ||
+    !validAuthEmail(email) ||
     typeof password !== "string" ||
-    email.trim().length === 0 ||
-    email.length > 254 ||
     password.length === 0 ||
     password.length > 1_024
   ) {
@@ -28,7 +30,7 @@ export async function signInAdmin(formData: FormData): Promise<never> {
   if (signInError) redirect("/admin/login?error=credentials");
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) {
+  if (userError || !userData.user?.email_confirmed_at) {
     await supabase.auth.signOut();
     redirect("/admin/login?error=credentials");
   }
@@ -51,12 +53,15 @@ export async function signInAdmin(formData: FormData): Promise<never> {
 export async function signOutAdmin(): Promise<never> {
   if (isSupabaseServerConfigured()) {
     const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) redirect("/admin/security?error=signout");
   }
-  redirect("/admin/login");
+  revalidatePath("/", "layout");
+  redirect("/auth/signed-out?audience=admin");
 }
 
 export async function changeAdminPassword(formData: FormData): Promise<never> {
+  await guardAuthAttempt("/admin/login");
   const { supabase, user } = await requireStaff();
   const currentPassword = formData.get("current_password");
   const newPassword = formData.get("new_password");
@@ -67,11 +72,7 @@ export async function changeAdminPassword(formData: FormData): Promise<never> {
     typeof currentPassword !== "string" ||
     currentPassword.length === 0 ||
     currentPassword.length > 1_024 ||
-    typeof newPassword !== "string" ||
-    newPassword.length < 12 ||
-    newPassword.length > 128 ||
-    typeof confirmPassword !== "string" ||
-    newPassword !== confirmPassword
+    !validNewPassword(newPassword, confirmPassword)
   ) {
     redirect("/admin/security?error=invalid");
   }

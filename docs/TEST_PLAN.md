@@ -1,5 +1,18 @@
 # QA and release gates
 
+## Customer orders and review UX — 2026-12-03
+
+- Bottom-of-page and mobile safe-area canvas stays white on profile, orders and storefront routes; home scene and burgundy footer retain their intended colours. Check html/body/shell computed backgrounds and horizontal overflow at 320px, 390px and desktop widths.
+- Always-visible fulfilment segments show the verified current stage, next stage and accessible stage value; expanding shows all six stages. Cancelled, delivery-failed and unknown states must omit the completion bar.
+- In-app review reminders appear only after a successful delivered transition, only for the verified owner's published/review-enabled purchased items without a saved review. Existing pending moderation, approved and rejected reviews never trigger a missing-review reminder. Network/query failures show retry feedback. Saving clears the corresponding detail reminder immediately; overview/history refresh from server state. Overview previews recent deliveries (latest 20 checked, at most three links); history evaluates the current page. No real status changes or review submissions are needed for visual QA; use mocked service tests for triggers and failures.
+
+- Order history shows compact item previews, fulfilment and payment separately, and review links only for delivered orders. Filters/page state survive Back to orders. No review editor is mounted in history.
+- Order details show the saved price/address snapshot, a status-appropriate explanation, expandable fulfilment timeline, copy-reference failure feedback and a user-triggered WhatsApp link. Unknown statuses must not be presented as cancelled. Missing/inaccessible orders show the same recovery screen without exposing private data.
+- Delivered-order review options require the verified order owner. Failed reads show retry feedback rather than new/empty forms. Products no longer accepting reviews keep existing summaries visible while preventing editing.
+- Each purchased item identifies size, quantity, rating and moderation state. Quantity greater than one still has one review per order item. Only one editor opens at a time; Save/Cancel returns focus to that item's trigger. Reviews links must scroll/focus the streamed section after it loads.
+- Review validation uses 1–5 stars and 10–2,000 trimmed Unicode characters on client/server. Invalid input focuses the field and preserves the draft. Pending controls and a synchronous submission guard prevent repeated clicks. The existing unique order-item index and atomic upsert remain the database duplication boundary.
+- An unchanged saved review is an application no-op that preserves moderation state. Changed reviews return to pending approval. Test connection/read/write/session/rate-limit failures with mocks and verify inline recovery. Never submit genuine customer reviews for QA; hosted mutation/concurrency tests require an approved synthetic fixture workflow.
+
 Test with synthetic fixtures and authorized development data. Use Vitest for pure functions, SQL tests for RLS/RPC/concurrency, Playwright for UI, axe for accessibility, Worker preview for runtime compatibility. Bruno optional API collections; no credentials in git.
 
 | ID       | Scenario                                                                  | Expected / evidence                                                                                                                                                                                                                                                                                                                  |

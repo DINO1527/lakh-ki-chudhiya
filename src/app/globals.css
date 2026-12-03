@@ -3,8 +3,8 @@
   --color-brand: #500d1b;
   --color-accent: #721b32;
   --color-accent-strong: #650f24;
-  --color-surface: #fff5e4;
-  --color-surface-raised: #fffaf2;
+  --color-surface: #fff;
+  --color-surface-raised: #fff;
   --color-muted: #f1e6d7;
   --color-muted-accent: #a34b5d;
   --color-ink: #160f12;
@@ -8832,6 +8832,9 @@ body[data-home-tone="dark"] .mobile-menu[open] .mobile-menu__bars {
 /* Storefront cinematic shell: the persistent scene sits beneath route content. */
 .storefront-shell {
   position: relative;
+  display: flow-root;
+  min-height: 100svh;
+  background: #fff;
 }
 .home-page {
   position: relative;

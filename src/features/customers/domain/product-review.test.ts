@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { parseProductReviewDraft } from "./product-review";
+import { parseProductReviewDraft, reviewIsUnchanged, reviewCommentLength } from "./product-review";
 
 describe("parseProductReviewDraft", () => {
+  it("counts Unicode characters consistently with the database character limit", () => {
+    expect(reviewCommentLength("🙂".repeat(5))).toBe(5);
+    expect(parseProductReviewDraft("5", "🙂".repeat(5))).toBeNull();
+    expect(parseProductReviewDraft("5", "🙂".repeat(10))).not.toBeNull();
+    expect(parseProductReviewDraft("5", "🙂".repeat(2001))).toBeNull();
+  });
+  it("distinguishes edits from harmless repeat submissions", () => {
+    expect(
+      reviewIsUnchanged(
+        { rating: 4, comment: " A lovely set " },
+        { rating: 4, comment: "A lovely set" },
+      ),
+    ).toBe(true);
+    expect(
+      reviewIsUnchanged(
+        { rating: 4, comment: "A lovely set" },
+        { rating: 5, comment: "A lovely set" },
+      ),
+    ).toBe(false);
+    expect(reviewIsUnchanged(null, { rating: 4, comment: "A lovely set" })).toBe(false);
+  });
   it("accepts and trims a comment at the minimum length", () => {
     expect(parseProductReviewDraft("5", "  A lovely set  ")).toEqual({
       rating: 5,
