@@ -3,8 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useCart } from "@/features/cart/components/cart-provider";
+import type { CheckoutPaymentMethod } from "@/features/payments/domain/payment";
 import type { CartQuote } from "@/features/cart/domain/cart";
 import {
   isCheckoutFieldErrors,
@@ -36,7 +37,7 @@ export function CheckoutForm({
   isSignedIn: boolean;
   initialValues?: CheckoutPrefill;
 }) {
-  const { items, hydrated, clearCart } = useCart();
+  const { items, hydrated, completeCheckout } = useCart();
   const router = useRouter();
   const itemsKey = JSON.stringify(items);
   const [quoteState, setQuoteState] = useState<{
@@ -47,9 +48,12 @@ export function CheckoutForm({
   const currentQuoteState = quoteState?.key === itemsKey ? quoteState : null;
   const quote = currentQuoteState?.quote ?? null;
   const quoteError = currentQuoteState?.error ?? "";
+  const submitLock = useRef(false);
+  const retryKey = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"manual" | "cod">("manual");
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("cod");
   const [fieldErrors, setFieldErrors] = useState<CheckoutFieldErrors>({});
   const [values, setValues] = useState<CheckoutValues>(() => ({
     ...EMPTY_VALUES,
@@ -88,7 +92,7 @@ export function CheckoutForm({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ items }),
-      signal: controller.signal,
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("Cart prices could not be refreshed.");
@@ -106,11 +110,14 @@ export function CheckoutForm({
         }
       });
     return () => controller.abort();
-  }, [hydrated, items, itemsKey]);
+  }, [hydrated, items, itemsKey, quoteRetry]);
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitLock.current) return;
     const nextFieldErrors = validateCheckoutDetails(values);
+    if (paymentMethod === "card" && !values.customerEmail.trim())
+      nextFieldErrors.customerEmail = "Enter an email address for card payment.";
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
       setMessage("Please correct the highlighted contact and delivery details.");
@@ -123,25 +130,59 @@ export function CheckoutForm({
       !quote.all_available ||
       quote.delivery_fee_configured === false ||
       (paymentMethod === "cod" && !quote.cod_available) ||
+      (paymentMethod === "card" && !quote.online_payment_available) ||
       submitting
     )
       return;
+    submitLock.current = true;
     setSubmitting(true);
     setMessage("");
 
     try {
-      const sessionResponse = await fetch("/api/checkout/session", { method: "POST" });
+      const sessionResponse = await fetch("/api/checkout/session", {
+        method: "POST",
+        signal: AbortSignal.timeout(20_000),
+      });
       if (!sessionResponse.ok)
         throw new Error("Checkout could not be started. Refresh and try again.");
 
-      const keyName = "lakh-checkout-idempotency-v1";
-      let idempotencyKey = sessionStorage.getItem(keyName);
-      if (!idempotencyKey) {
-        idempotencyKey = crypto.randomUUID();
-        sessionStorage.setItem(keyName, idempotencyKey);
+      // Quote refreshes must not create a new order after an uncertain saved response.
+      const payload = { items, ...values, paymentMethod };
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(JSON.stringify(payload)),
+      );
+      const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const keyName = "lakh-checkout-request-v2";
+      if (!retryKey.current || retryKey.current.fingerprint !== fingerprint) {
+        let saved: unknown;
+        try {
+          saved = JSON.parse(sessionStorage.getItem(keyName) ?? "null");
+        } catch {
+          /* In-memory retries still work when storage is blocked. */
+        }
+        const previous = saved as { fingerprint?: unknown; key?: unknown } | null;
+        retryKey.current = {
+          fingerprint,
+          key:
+            previous?.fingerprint === fingerprint &&
+            typeof previous.key === "string" &&
+            /^[a-f0-9-]{36}$/i.test(previous.key)
+              ? previous.key
+              : crypto.randomUUID(),
+        };
+        try {
+          sessionStorage.setItem(keyName, JSON.stringify(retryKey.current));
+        } catch {
+          /* Never persist contact details. */
+        }
       }
+      const idempotencyKey = retryKey.current.key;
 
       const response = await fetch("/api/checkout", {
+        signal: AbortSignal.timeout(20_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -165,7 +206,7 @@ export function CheckoutForm({
         setMessage("Prices changed. Review the updated subtotal and submit again to confirm.");
         return;
       }
-      if (!response.ok || !result.reference) {
+      if (!response.ok || !result.reference || !/^[A-Z0-9-]{8,32}$/.test(result.reference)) {
         if (isCheckoutFieldErrors(result.fieldErrors) && Object.keys(result.fieldErrors).length) {
           setFieldErrors(result.fieldErrors);
           setMessage(
@@ -177,15 +218,23 @@ export function CheckoutForm({
         throw new Error(result.error ?? "The order could not be saved. Your cart is still here.");
       }
 
-      clearCart();
+      try {
+        sessionStorage.removeItem(keyName);
+      } catch {
+        /* Optional retry cache. */
+      }
+      completeCheckout(items);
       router.push(`/order/${encodeURIComponent(result.reference)}`);
     } catch (error) {
       setMessage(
-        error instanceof Error
-          ? error.message
-          : "The order could not be saved. Retry from this page.",
+        error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+          ? "The result is uncertain. Retry the same details to recover your saved order."
+          : error instanceof Error
+            ? error.message
+            : "The order could not be saved. Retry from this page.",
       );
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   }
@@ -324,33 +373,51 @@ export function CheckoutForm({
           />
           {renderFieldError("deliveryNote")}
         </label>
-        <fieldset className="checkout-payment-options">
-          <legend>Payment arrangement</legend>
-          <label>
-            <input
-              checked={paymentMethod === "manual"}
-              name="payment_method"
-              onChange={() => setPaymentMethod("manual")}
-              type="radio"
-              value="manual"
-            />
-            <span>Arrange payment after order confirmation</span>
-          </label>
+        <fieldset className="checkout-payment-options" disabled={submitting}>
+          <legend>Choose how to pay</legend>
           <label>
             <input
               checked={paymentMethod === "cod"}
               disabled={!quote?.cod_available}
               name="payment_method"
-              onChange={() => setPaymentMethod("cod")}
+              onChange={() => {
+                setPaymentMethod("cod");
+                setMessage("");
+              }}
               type="radio"
               value="cod"
             />
-            <span>Cash on delivery{!quote?.cod_available ? " · unavailable" : ""}</span>
+            <span>
+              Cash on delivery{!quote?.cod_available ? " · unavailable for this order" : ""}
+            </span>
+          </label>
+          <label>
+            <input
+              checked={paymentMethod === "card"}
+              disabled={!quote?.online_payment_available}
+              name="payment_method"
+              onChange={() => {
+                setPaymentMethod("card");
+                setMessage("");
+              }}
+              type="radio"
+              value="card"
+            />
+            <span>
+              Card payment{!quote?.online_payment_available ? " · currently unavailable" : ""}
+            </span>
           </label>
           <p className="field-hint">
-            Online payment is not available yet. No gateway is connected and this site will not
-            collect card details.
+            {paymentMethod === "card"
+              ? "After the store confirms your order and reserves your pieces, continue to secure card payment from your order page."
+              : "Pay the confirmed order total when your delivery arrives."}
           </p>
+          {quote && !quote.cod_available && !quote.online_payment_available && (
+            <p role="alert" className="form-message form-message--error">
+              No payment method is currently available for this order. Please return to your bag or
+              try again later.
+            </p>
+          )}
         </fieldset>
         {message && (
           <p className="form-message form-message--error" role="alert">
@@ -365,13 +432,17 @@ export function CheckoutForm({
             !quote.all_available ||
             quote.delivery_fee_configured === false ||
             (paymentMethod === "cod" && !quote.cod_available) ||
+            (paymentMethod === "card" && !quote.online_payment_available) ||
             Boolean(quoteError)
           }
           type="submit"
         >
-          {submitting ? "Saving order…" : "Save order and continue"}
+          {submitting ? "Saving order…" : "Place order"}
         </button>
-        <p className="field-hint">This saves the order and quote. It does not reserve stock.</p>
+        <p className="field-hint">
+          Your order is saved for confirmation. Stock is reserved when the store confirms it. No
+          payment is taken when placing this order.
+        </p>
         <p className="field-hint">
           Before ordering, read our <Link href="/policies/terms">terms & conditions</Link>,{" "}
           <Link href="/policies/privacy">privacy policy</Link> and{" "}
@@ -384,6 +455,13 @@ export function CheckoutForm({
         {quoteError && (
           <p className="form-message form-message--error" role="alert">
             {quoteError}
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => setQuoteRetry((count) => count + 1)}
+            >
+              Retry prices
+            </button>
           </p>
         )}
         {quote?.items.map((item) => (

@@ -1,3 +1,4 @@
+import { getPayHereConfig } from "@/features/payments/server/payhere";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { jsonError, parseCartRequest } from "@/features/cart/server/request-validation";
 import { getPublicProductsByIds } from "@/features/products/server/public-catalogue";
@@ -59,7 +60,11 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   return Response.json(
-    { ...quote, items: itemsWithPreview },
+    {
+      ...quote,
+      online_payment_available: quote.card_enabled === true && Boolean(getPayHereConfig()),
+      items: itemsWithPreview,
+    },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

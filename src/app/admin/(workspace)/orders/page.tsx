@@ -1,3 +1,5 @@
+import { paymentMethodLabel } from "@/features/payments/domain/payment";
+import { closeUnchargedCardAttempt } from "@/features/admin/server/card-reconciliation-actions";
 import { AdminOrderReturnFields } from "@/features/admin/components/admin-order-return-fields";
 import type { Metadata } from "next";
 import { AdminReturnInspection } from "@/features/admin/components/admin-return-inspection";
@@ -41,11 +43,13 @@ export default async function AdminOrdersPage({
       {params.saved ? <AdminNotice tone="success">Order updated.</AdminNotice> : null}
       {params.error ? (
         <AdminNotice tone="error">
-          {params.error === "database_update"
-            ? "Order shortcuts need the latest database migration. No stock changed."
-            : params.error === "stale"
-              ? "This order changed. Review its current status and retry."
-              : "Could not save. Check stock, payment, delivery fee or return quantities."}
+          {params.error === "reconcile"
+            ? "Payment attempt could not be closed. Verify no charge with PayHere, wait at least 30 minutes, then reload the order before retrying."
+            : params.error === "database_update"
+              ? "Order shortcuts need the latest database migration. No stock changed."
+              : params.error === "stale"
+                ? "This order changed. Review its current status and retry."
+                : "Could not save. Check stock, payment, delivery fee or return quantities."}
         </AdminNotice>
       ) : null}
       <section aria-label="Search orders" className="admin-panel">
@@ -165,11 +169,68 @@ export default async function AdminOrdersPage({
                     <div>
                       <span>Payment choice</span>
                       <strong>
-                        {order.payment_method === "cod" ? "Cash on delivery" : "Arrange manually"} ·{" "}
+                        {paymentMethodLabel(order.payment_method)} ·{" "}
                         {formatStatus(order.payment_status)}
                       </strong>
                     </div>
                   </dl>
+                  {order.payment_method === "card" && (
+                    <div>
+                      <h3>Card payment attempts</h3>
+                      {order.paymentAttemptsUnavailable ? (
+                        <p role="alert">
+                          Payment attempts could not be loaded. Reload before taking payment action.
+                        </p>
+                      ) : order.paymentAttempts.length === 0 ? (
+                        <p>No card payment has been started.</p>
+                      ) : (
+                        <ul>
+                          {order.paymentAttempts.map((attempt) => (
+                            <li key={attempt.id}>
+                              {attempt.mode} · {formatStatus(attempt.state)} ·{" "}
+                              {formatLkrPrice(attempt.amount_minor)} · Provider reference:{" "}
+                              {attempt.provider_payment_id ?? "awaiting notification"}
+                              {attempt.state === "review" && (
+                                <strong>
+                                  {" "}
+                                  · Reconcile with PayHere before fulfilment or refund.
+                                </strong>
+                              )}
+                              {result.role === "owner" && attempt.state === "pending" && (
+                                <AdminDialog
+                                  title="Close an uncharged attempt"
+                                  triggerLabel="Resolve abandoned payment"
+                                  description="Only after PayHere confirms no payment was collected. Pending attempts must be at least 30 minutes old. This cannot mark a card paid."
+                                >
+                                  <form action={closeUnchargedCardAttempt} className="admin-form">
+                                    <AdminOrderReturnFields />
+                                    <input type="hidden" name="attempt_id" value={attempt.id} />
+                                    <label className="admin-field">
+                                      <span>Provider check reference and reason</span>
+                                      <input name="reason" required maxLength={400} />
+                                    </label>
+                                    <label className="admin-checkbox">
+                                      <input type="checkbox" name="provider_checked" required />
+                                      <span>
+                                        I verified with PayHere that this attempt was not charged.
+                                      </span>
+                                    </label>
+                                    <ConfirmButton
+                                      className="admin-button admin-button--danger"
+                                      formAction={closeUnchargedCardAttempt}
+                                      message="Close this attempt as uncharged after checking the provider?"
+                                    >
+                                      Close uncharged attempt
+                                    </ConfirmButton>
+                                  </form>
+                                </AdminDialog>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </details>
 
                 {
@@ -247,7 +308,8 @@ export default async function AdminOrdersPage({
                         </form>
                       </AdminDialog>
                     )}
-                    {order.payment_status !== "paid" &&
+                    {order.payment_method !== "card" &&
+                    order.payment_status !== "paid" &&
                     order.payment_status !== "refunded" &&
                     order.status !== "pending_confirmation" &&
                     order.status !== "cancelled" &&

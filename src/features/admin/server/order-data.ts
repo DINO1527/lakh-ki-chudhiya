@@ -34,6 +34,19 @@ export async function getAdminOrders({
     return { status: "ready", role, orders: [], total: count ?? 0 } as const;
 
   const orderIds = orders.map((order) => order.id);
+  const cardIds = orders
+    .filter((order) => order.payment_method === "card")
+    .map((order) => order.id);
+  const attemptsResult = cardIds.length
+    ? await supabase
+        .from("card_payment_attempts")
+        .select("id, order_id, amount_minor, mode, state, provider_payment_id, created_at")
+        .in("order_id", cardIds)
+        .order("created_at", { ascending: false })
+        .limit(100)
+    : { data: [], error: null };
+  if (attemptsResult.error)
+    logAdminQueryFailure("loadCardAttempts", "card_payment_attempts", attemptsResult.error.code);
   const { data: items, error: itemError } = await supabase
     .from("order_items")
     .select(
@@ -71,6 +84,10 @@ export async function getAdminOrders({
     role,
     orders: orders.map((order) => ({
       ...order,
+      paymentAttempts: (attemptsResult.data ?? []).filter(
+        (attempt) => attempt.order_id === order.id,
+      ),
+      paymentAttemptsUnavailable: Boolean(attemptsResult.error),
       items: (itemsByOrder.get(order.id) ?? []).map((item) => ({
         ...item,
         inspection: inspectionByItem.get(item.id),
