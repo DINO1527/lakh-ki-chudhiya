@@ -1,3 +1,5 @@
+import bangleRear from "../../../../public/images/home/lacora-bangle-rear.webp";
+import bangleFront from "../../../../public/images/home/lacora-bangle-front.webp";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -46,17 +48,19 @@ export function HomeColourStudio() {
       <div className={styles.art} data-editorial-art data-editorial-cutout>
         <Image
           className={styles.rear}
-          src="/images/home/lacora-bangle-rear.webp"
+          src={bangleRear}
           width={560}
           height={552}
+          unoptimized
           sizes="(max-width:900px) 48vw, 24vw"
           alt=""
         />
         <Image
           className={styles.front}
-          src="/images/home/lacora-bangle-front.webp"
+          src={bangleFront}
           width={680}
           height={660}
+          unoptimized
           sizes="(max-width:900px) 68vw, 32vw"
           alt="Styling illustration of burgundy and white bangles"
         />
