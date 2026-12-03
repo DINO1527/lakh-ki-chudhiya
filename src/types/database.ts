@@ -186,6 +186,18 @@ export type Database = {
         created_at: string;
         updated_at: string;
       }>;
+      inventory_adjustment_requests: TableDefinition<
+        {
+          idempotency_key: string;
+          variant_id: string;
+          actor_user_id: string | null;
+          quantity_delta: number;
+          reason: string;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       inventory_movements: TableDefinition<{
         id: string;
         variant_id: string;
@@ -477,6 +489,24 @@ export type Database = {
           p_payment_method?: "manual" | "cod";
         };
         Returns: Json;
+      };
+      adjust_inventory_once: {
+        Args: {
+          p_variant_id: string;
+          p_quantity_delta: number;
+          p_reason: string;
+          p_idempotency_key: string;
+        };
+        Returns: undefined;
+      };
+      advance_admin_order: {
+        Args: {
+          p_order_id: string;
+          p_expected_status: string;
+          p_next_status: string;
+          p_reason: string;
+        };
+        Returns: string;
       };
       transition_order: {
         Args: { p_order_id: string; p_next_status: string; p_reason: string };

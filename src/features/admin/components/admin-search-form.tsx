@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Form from "next/form";
 import { Search, X } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -18,7 +19,7 @@ export function AdminSearchForm({
   children?: ReactNode;
 }>) {
   return (
-    <form action={action} className="admin-filter" method="get" role="search">
+    <Form action={action} className="admin-filter" role="search">
       <div className="admin-filter__fields">
         <label className="admin-field admin-field--compact">
           <span>{label}</span>
@@ -44,6 +45,6 @@ export function AdminSearchForm({
           </Link>
         ) : null}
       </div>
-    </form>
+    </Form>
   );
 }

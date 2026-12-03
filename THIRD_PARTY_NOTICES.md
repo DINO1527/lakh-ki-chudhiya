@@ -60,3 +60,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Admin feedback runtime and artwork — 2026-12-03
+
+- lottie-web 5.13.0, MIT, https://github.com/airbnb/lottie-web/tree/v5.13.0. Reviewed upstream package metadata, player load/destroy API and license; installed pinned through pnpm with lifecycle scripts disabled. No runtime service, credentials or third-party media requests. Runtime loads only when feedback needs animation.
+- public/animations/feedback/success.json was supplied by the owner from Downloads/success.json. It contains local shape layers and no external assets; used as artwork, not instructions. Authorship/license provenance beyond the supplied file is not asserted.
+- error, delivery, save, confirm and processing JSON shapes in that directory are original project-authored graphics.

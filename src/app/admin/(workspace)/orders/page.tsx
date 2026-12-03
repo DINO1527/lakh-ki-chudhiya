@@ -1,4 +1,8 @@
+import { AdminOrderReturnFields } from "@/features/admin/components/admin-order-return-fields";
 import type { Metadata } from "next";
+import { AdminReturnInspection } from "@/features/admin/components/admin-return-inspection";
+import { AdminOrderWorkflow } from "@/features/admin/components/admin-order-workflow";
+import { adminOrderStatuses } from "@/features/admin/domain/order-workflow";
 import { AdminDialog } from "@/features/admin/components/admin-dialog";
 import { AdminNotice, AdminPageHeader } from "@/features/admin/components/admin-ui";
 import { AdminSubmitButton } from "@/features/admin/components/admin-submit-button";
@@ -7,12 +11,10 @@ import { AdminPagination } from "@/features/admin/components/admin-pagination";
 import { AdminSearchForm } from "@/features/admin/components/admin-search-form";
 import { formatLkrPrice } from "@/features/products/domain/product-variant";
 import {
-  inspectReturn,
   markOrderDeliveryFailed,
   recordOrderPayment,
   recordOrderRefund,
   setOrderDeliveryFee,
-  transitionOrderStatus,
 } from "@/features/admin/server/order-actions";
 import { getAdminOrders } from "@/features/admin/server/order-data";
 
@@ -31,14 +33,19 @@ export default async function AdminOrdersPage({
     .toUpperCase()
     .replace(/[^A-Z0-9-]/g, "")
     .slice(0, 32);
-  const result = await getAdminOrders({ page: pageNumber, search });
+  const status = adminOrderStatuses.find((status) => status === params.status);
+  const result = await getAdminOrders({ page: pageNumber, search, status });
   return (
     <div className="admin-page-stack">
       <AdminPageHeader eyebrow="Commerce" title="Orders" />
       {params.saved ? <AdminNotice tone="success">Order updated.</AdminNotice> : null}
       {params.error ? (
         <AdminNotice tone="error">
-          The order action could not be saved. Check payment, status, fee or return quantities.
+          {params.error === "database_update"
+            ? "Order shortcuts need the latest database migration. No stock changed."
+            : params.error === "stale"
+              ? "This order changed. Review its current status and retry."
+              : "Could not save. Check stock, payment, delivery fee or return quantities."}
         </AdminNotice>
       ) : null}
       <section aria-label="Search orders" className="admin-panel">
@@ -47,7 +54,20 @@ export default async function AdminOrdersPage({
           label="Search by order reference"
           placeholder="For example, LKC-000001"
           query={search}
-        />
+          hasFilters={Boolean(status)}
+        >
+          <label className="admin-field admin-field--compact">
+            <span>Status</span>
+            <select name="status" defaultValue={status ?? ""}>
+              <option value="">All orders</option>
+              {adminOrderStatuses.map((value) => (
+                <option key={value} value={value}>
+                  {formatStatus(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </AdminSearchForm>
       </section>
       {result.status === "error" ? (
         <AdminNotice tone="error">Orders could not be loaded.</AdminNotice>
@@ -84,127 +104,95 @@ export default async function AdminOrdersPage({
                   </div>
                 </header>
 
-                <div className="admin-order-card__details">
-                  <section>
-                    <h3>Items</h3>
-                    <ul>
-                      {order.items.map((item) => (
-                        <li key={item.id}>
-                          {item.product_title} · {item.variant_label} · {item.quantity} ×{" "}
-                          {formatLkrPrice(item.unit_price_minor)}
-                          {` · ${item.set_count_snapshot} bangles per set`}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                  <section>
-                    <h3>Delivery contact</h3>
-                    <p>
-                      {order.customer_phone}
-                      {order.customer_email ? ` · ${order.customer_email}` : ""}
-                    </p>
-                    <p>
-                      {order.delivery_address}, {order.delivery_city}
-                      {order.delivery_postal_code ? ` ${order.delivery_postal_code}` : ""}
-                    </p>
-                    {order.delivery_note && <p>Note: {order.delivery_note}</p>}
-                  </section>
-                </div>
-
-                <dl className="order-admin-summary">
-                  <div>
-                    <span>Items</span>
-                    <strong>{formatLkrPrice(order.subtotal_minor)}</strong>
+                <details className="admin-order-details">
+                  <summary>Items & delivery</summary>
+                  <div className="admin-order-card__details">
+                    <section>
+                      <h3>Items</h3>
+                      <ul>
+                        {order.items.map((item) => (
+                          <li key={item.id}>
+                            {item.product_title} · {item.variant_label} · {item.quantity} ×{" "}
+                            {formatLkrPrice(item.unit_price_minor)}
+                            {` · ${item.set_count_snapshot} bangles per set`}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                    <section>
+                      <h3>Delivery contact</h3>
+                      <p>
+                        {order.customer_phone}
+                        {order.customer_email ? ` · ${order.customer_email}` : ""}
+                      </p>
+                      <p>
+                        {order.delivery_address}, {order.delivery_city}
+                        {order.delivery_postal_code ? ` ${order.delivery_postal_code}` : ""}
+                      </p>
+                      {order.delivery_note && <p>Note: {order.delivery_note}</p>}
+                    </section>
                   </div>
-                  {order.discount_minor > 0 ? (
+
+                  <dl className="order-admin-summary">
                     <div>
-                      <span>{order.offer_name_snapshot ?? "Offer"}</span>
-                      <strong>−{formatLkrPrice(order.discount_minor)}</strong>
+                      <span>Items</span>
+                      <strong>{formatLkrPrice(order.subtotal_minor)}</strong>
                     </div>
-                  ) : null}
-                  <div>
-                    <span>Delivery</span>
-                    <strong>
-                      {order.delivery_fee_minor === null
-                        ? "Not set"
-                        : order.delivery_fee_minor === 0
-                          ? "Free"
-                          : formatLkrPrice(order.delivery_fee_minor)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Total</span>
-                    <strong>
-                      {order.total_minor === null
-                        ? "Needs delivery fee"
-                        : formatLkrPrice(order.total_minor)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Payment choice</span>
-                    <strong>
-                      {order.payment_method === "cod" ? "Cash on delivery" : "Arrange manually"} ·{" "}
-                      {formatStatus(order.payment_status)}
-                    </strong>
-                  </div>
-                </dl>
+                    {order.discount_minor > 0 ? (
+                      <div>
+                        <span>{order.offer_name_snapshot ?? "Offer"}</span>
+                        <strong>−{formatLkrPrice(order.discount_minor)}</strong>
+                      </div>
+                    ) : null}
+                    <div>
+                      <span>Delivery</span>
+                      <strong>
+                        {order.delivery_fee_minor === null
+                          ? "Not set"
+                          : order.delivery_fee_minor === 0
+                            ? "Free"
+                            : formatLkrPrice(order.delivery_fee_minor)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Total</span>
+                      <strong>
+                        {order.total_minor === null
+                          ? "Needs delivery fee"
+                          : formatLkrPrice(order.total_minor)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Payment choice</span>
+                      <strong>
+                        {order.payment_method === "cod" ? "Cash on delivery" : "Arrange manually"} ·{" "}
+                        {formatStatus(order.payment_status)}
+                      </strong>
+                    </div>
+                  </dl>
+                </details>
 
-                {order.status !== "cancelled" && order.status !== "delivered" && (
+                {
                   <div className="admin-order-card__controls">
-                    {nextStatuses(
-                      order.status,
-                      order.payment_status !== "paid" && order.payment_status !== "pending",
-                    ).length > 0 && (
-                      <AdminDialog
-                        description="Status changes can reserve, consume or release stock. Add a note for the order history."
-                        eyebrow="Order action"
-                        title={`Update ${order.reference}`}
-                        triggerLabel="Change status"
-                      >
-                        <form action={transitionOrderStatus} className="admin-order-action">
-                          <input name="order_id" type="hidden" value={order.id} />
-                          <label>
-                            Next status
-                            <select name="next_status" required>
-                              {nextStatuses(
-                                order.status,
-                                order.payment_status !== "paid" &&
-                                  order.payment_status !== "pending",
-                              ).map((status) => (
-                                <option key={status} value={status}>
-                                  {formatStatus(status)}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label>
-                            Reason
-                            <input
-                              maxLength={500}
-                              name="reason"
-                              placeholder="Customer contacted; stock checked"
-                              required
-                            />
-                          </label>
-                          <ConfirmButton
-                            className="admin-button admin-button--primary"
-                            formAction={transitionOrderStatus}
-                            message="Apply the selected order status and its stock transition?"
-                          >
-                            Review status change
-                          </ConfirmButton>
-                        </form>
-                      </AdminDialog>
-                    )}
+                    <AdminOrderWorkflow
+                      key={order.status}
+                      id={order.id}
+                      reference={order.reference}
+                      status={order.status}
+                      canCancel={
+                        order.payment_status !== "paid" && order.payment_status !== "pending"
+                      }
+                    />
                     {order.status === "dispatched" ? (
                       <AdminDialog
                         description="Record a failed delivery attempt with the carrier or customer reason."
                         eyebrow="Order action"
                         title={`Delivery issue · ${order.reference}`}
-                        triggerLabel="Record delivery issue"
+                        triggerLabel="Delivery issue"
                       >
                         <form action={markOrderDeliveryFailed} className="admin-order-action">
                           <input name="order_id" type="hidden" value={order.id} />
+                          <AdminOrderReturnFields />
                           <label>
                             Delivery failure reason
                             <input maxLength={500} name="reason" required />
@@ -213,18 +201,21 @@ export default async function AdminOrdersPage({
                         </form>
                       </AdminDialog>
                     ) : null}
-                    {order.status !== "dispatched" && (
+                    {["pending_confirmation", "confirmed", "processing", "packed"].includes(
+                      order.status,
+                    ) && (
                       <AdminDialog
                         description="Enter the confirmed delivery amount and note how it was agreed."
                         eyebrow="Order action"
                         title={`Set delivery · ${order.reference}`}
-                        triggerLabel="Set delivery fee"
+                        triggerLabel="Delivery fee"
                       >
                         <form
                           action={setOrderDeliveryFee}
                           className="admin-order-action admin-order-action--fee"
                         >
                           <input name="order_id" type="hidden" value={order.id} />
+                          <AdminOrderReturnFields />
                           <label>
                             Delivery fee (LKR)
                             <input
@@ -259,6 +250,7 @@ export default async function AdminOrdersPage({
                     {order.payment_status !== "paid" &&
                     order.payment_status !== "refunded" &&
                     order.status !== "pending_confirmation" &&
+                    order.status !== "cancelled" &&
                     order.total_minor !== null ? (
                       <AdminDialog
                         description="This records a payment already received outside this application."
@@ -268,6 +260,7 @@ export default async function AdminOrdersPage({
                       >
                         <form action={recordOrderPayment} className="admin-order-action">
                           <input name="order_id" type="hidden" value={order.id} />
+                          <AdminOrderReturnFields />
                           <label>
                             Amount received (LKR)
                             <input
@@ -294,15 +287,18 @@ export default async function AdminOrdersPage({
                         </form>
                       </AdminDialog>
                     ) : null}
-                    {order.payment_status === "paid" && order.total_minor !== null ? (
+                    {result.role === "owner" &&
+                    order.payment_status === "paid" &&
+                    order.total_minor !== null ? (
                       <AdminDialog
                         description="This records a full refund already issued outside this application."
                         eyebrow="Order action"
                         title={`Record refund · ${order.reference}`}
-                        triggerLabel="Record full refund"
+                        triggerLabel="Refund"
                       >
                         <form action={recordOrderRefund} className="admin-order-action">
                           <input name="order_id" type="hidden" value={order.id} />
+                          <AdminOrderReturnFields />
                           <label>
                             Full refund (LKR)
                             <input
@@ -330,7 +326,7 @@ export default async function AdminOrdersPage({
                       </AdminDialog>
                     ) : null}
                   </div>
-                )}
+                }
                 {order.status === "delivery_failed" || order.status === "delivered" ? (
                   <section aria-label="Inspect returned sets" className="return-inspection">
                     <h3>Inspect returned stock</h3>
@@ -338,66 +334,31 @@ export default async function AdminOrdersPage({
                       Only sellable sets are added back to stock. Damaged or missing sets remain
                       unavailable.
                     </p>
-                    {order.items.map((item) => (
-                      <AdminDialog
-                        description="Only the quantity marked sellable will return to available stock. Damaged or missing sets stay unavailable."
-                        eyebrow="Return inspection"
-                        key={item.id}
-                        title={`${item.product_title} · ${item.variant_label}`}
-                        triggerLabel={`Inspect ${item.variant_label}`}
-                      >
-                        <form action={inspectReturn} className="admin-order-action">
-                          <input name="order_id" type="hidden" value={order.id} />
-                          <input name="order_item_id" type="hidden" value={item.id} />
-                          <input name="idempotency_key" type="hidden" value={crypto.randomUUID()} />
-                          <strong>
-                            {item.product_title} · size {item.variant_label} · {item.quantity} sets
-                            dispatched
-                          </strong>
-                          <label>
-                            Sellable
-                            <input
-                              inputMode="numeric"
-                              max={item.quantity}
-                              min="0"
-                              name="sellable_quantity"
-                              required
-                              type="number"
-                              defaultValue="0"
-                            />
-                          </label>
-                          <label>
-                            Damaged
-                            <input
-                              inputMode="numeric"
-                              max={item.quantity}
-                              min="0"
-                              name="damaged_quantity"
-                              required
-                              type="number"
-                              defaultValue="0"
-                            />
-                          </label>
-                          <label>
-                            Missing
-                            <input
-                              inputMode="numeric"
-                              max={item.quantity}
-                              min="0"
-                              name="missing_quantity"
-                              required
-                              type="number"
-                              defaultValue="0"
-                            />
-                          </label>
-                          <label>
-                            Inspection note
-                            <input maxLength={500} name="reason" required />
-                          </label>
-                          <AdminSubmitButton>Save inspection</AdminSubmitButton>
-                        </form>
-                      </AdminDialog>
-                    ))}
+                    {order.items.map((item) =>
+                      item.inspection ? (
+                        <p key={item.id} className="admin-stock-preview">
+                          {item.product_title} · {item.variant_label}:{" "}
+                          {item.inspection.sellable_quantity} restocked ·{" "}
+                          {item.inspection.damaged_quantity} damaged ·{" "}
+                          {item.inspection.missing_quantity} missing
+                        </p>
+                      ) : (
+                        <AdminDialog
+                          description="Only the quantity marked sellable will return to available stock. Damaged or missing sets stay unavailable."
+                          eyebrow="Return inspection"
+                          key={item.id}
+                          title={`${item.product_title} · ${item.variant_label}`}
+                          triggerLabel={`Inspect ${item.variant_label}`}
+                        >
+                          <AdminReturnInspection
+                            orderId={order.id}
+                            itemId={item.id}
+                            quantity={item.quantity}
+                            idempotencyKey={crypto.randomUUID()}
+                          />
+                        </AdminDialog>
+                      ),
+                    )}
                   </section>
                 ) : null}
               </article>
@@ -415,17 +376,6 @@ export default async function AdminOrdersPage({
       )}
     </div>
   );
-}
-
-function nextStatuses(status: string, canCancel: boolean): string[] {
-  const transitions: Record<string, string[]> = {
-    pending_confirmation: canCancel ? ["confirmed", "cancelled"] : ["confirmed"],
-    confirmed: canCancel ? ["processing", "cancelled"] : ["processing"],
-    processing: canCancel ? ["packed", "cancelled"] : ["packed"],
-    packed: canCancel ? ["dispatched", "cancelled"] : ["dispatched"],
-    dispatched: ["delivered"],
-  };
-  return transitions[status] ?? [];
 }
 
 function formatStatus(status: string): string {

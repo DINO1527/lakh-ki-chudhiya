@@ -1,4 +1,4 @@
-import styles from "./loading.module.css";
+import styles from "../loading.module.css";
 export default function Loading() {
   return (
     <main id="main-content" className={styles.loading} aria-busy="true">
