@@ -13,10 +13,16 @@ type PageProps = { searchParams: Promise<Record<string, string | string[] | unde
 export default async function ForgotPasswordPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const sent = first(params.status) === "sent";
+  const error = first(params.error);
   return (
     <main className="page-shell account-page" id="main-content">
       <p className="eyebrow">Account recovery</p>
       <h1 className="page-heading">Reset your password</h1>
+      {error === "setup" && (
+        <p className="form-message form-message--error" role="alert">
+          Password recovery links are not configured for this site. Please contact the store team.
+        </p>
+      )}
       {sent ? (
         <p className="form-message" role="status">
           If that address has an account, a reset link will be sent when email delivery is

@@ -1,5 +1,27 @@
 # Development progress
 
+### 2026-12-03 — Google SSO environment setup
+
+- Completed Google Auth Platform consent setup in the new `lakh-ki-chudhiya-storefront` project. The app name is `Lacora`; the owner proceeded with Google's offered signed-in account email when the business support address was unavailable. Billing remains off.
+- Created the `Lacora Storefront SSO` Web OAuth client with both storefront Worker origins and both Supabase Auth callback URLs. The owner entered the Client ID and secret directly in the Live and UAT Supabase dashboards. The secret was not read or recorded.
+- Verified Google is enabled in both Supabase projects. Both panels keep nonce checks enabled and users-without-email disabled. The same client ID is configured in both.
+- UAT and Live deployment jobs now default `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` to `true` while still allowing the environment variable to override it to `false`. The code branch is not deployed, so hosted login/signup rendering and an actual OAuth round trip remain unverified. No live or UAT deployment, signup, or SSO login was performed.
+
+### 2026-12-02 — Customer authentication and account recovery
+
+- Started a clean `codex/auth-account-management` worktree from freshly fetched `origin/dev` at `901793e`. Preserved the existing checkout and its untracked workspace directories.
+- Hardened email signup, login, confirmation resend and password recovery. Inputs are revalidated server-side; confirmation passwords must match; email/OAuth callbacks use the configured site origin only when it matches the request host; return destinations are limited to internal account/cart/checkout paths. Auth callback responses are private and no-store.
+- Added safe error categories for invalid signup data, weak passwords, provider setup, redirects and request limits while keeping login, reset and resend messages privacy-preserving. Sanitized auth logs keep only an allowlisted event, provider error code and status.
+- Added optional Google OAuth signup/sign-in, gated off by default and restricted to URLs from the configured Supabase Auth endpoint. The login and signup pages show a disabled Google option with a setup note until the feature flag is enabled. Google-specific callbacks and password-management messaging are handled without accepting a Google password in the app. GitHub deploy jobs read the public site URL and SSO flag from the matching `uat` or `live` environment variables.
+- Existing customer profile, default address, order history and RLS-backed writes remain in place. Account security now explains external-provider password handling, reports password update/sign-out outcomes, and requires current-password confirmation for email-password accounts. No schema or migration changes.
+- PASS: `pnpm install --frozen-lockfile` (all 644 pinned packages reused from cache); scoped `pnpm exec eslint` on the changed auth files; scoped `pnpm exec prettier --check` on changed code, workflow and docs; `pnpm exec tsc --noEmit --incremental false`; `pnpm build`; and `git diff --check`. No executable tests were added or run; AUTH-03–05 were added to the manual verification plan.
+- BLOCKED: `pnpm cf:build` compiled the application, checked types and generated routes, then failed in OpenNext middleware packaging with Windows `EPERM` while creating a generated symlink. Retrying with elevated local permissions produced the same result. No Worker preview/runtime result is claimed.
+- After owner confirmation, updated the Supabase Auth URL configuration in both projects and verified persistence after reload. UAT Site URL is `https://lakh-ki-chudhiya-uat.dinoshan-theiventhiran.workers.dev`; added its exact `/auth/callback` and `http://localhost:3000/auth/callback`, preserving the existing localhost entries. Live Site URL is `https://lakh-ki-chudhiya-live.dinoshan-theiventhiran.workers.dev`; added its exact `/auth/callback`.
+- Both projects allow signups, require email confirmation and have the Email provider enabled. Anonymous sign-ins and manual identity linking are off; magic links/email OTP are on. Secure email change is on, while secure password change, requiring the current password for password updates, and the password-changed/email-address-changed notification templates are off. CAPTCHA remains off as requested. Leaked-password protection is unavailable on the current plan. The password minimum field was redacted in the dashboard accessibility view, so its value was not verified. Google OAuth and custom SMTP are disabled; Google credential fields are empty. No credential values or user records were inspected, and no signup/recovery requests were sent.
+- Live and UAT Google provider panels are disabled and have empty Client ID/Secret fields. Their provider callbacks are recorded in `docs/ENVIRONMENTS.md`. Login and signup now show a disabled “Continue with Google” button and setup note until `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`; enabling the Supabase providers and environment flags still requires the Google OAuth web-client credentials.
+- Created the Google Cloud project `lakh-ki-chudhiya-storefront` after verifying no storefront project existed in the current account. Billing was not configured. The owner supplied the consent-screen app name and business support email, but the Auth Platform selector only offers the currently signed-in account email. No support email was submitted and no OAuth client was created. Keep setup paused until the business support address is selectable in this project.
+- Browser review: hosted UAT still serves the earlier signup UI; the fresh local checkout renders the password confirmation field and 12-character minimum. A temporary ignored `.env.local` connected local preview to UAT. The already-signed-in browser session automatically sent two successful `/api/cart/sync` requests, whose handler calls `replace_customer_cart`; the cart payload and resulting contents were not inspected, so whether its contents changed is unknown. The browser tab and preview server were closed, and the temporary `.env.local` was removed. No signup or recovery request was sent. Do not inspect or change this cart without owner approval. Email delivery and hosted signup completion remain unverified until custom SMTP is configured and a test inbox is available. CAPTCHA stays off per owner direction. No accounts, migrations, deployments, pushes, PRs or stage completion were performed.
+
 ### 2026-11-30 — Dots-only offers and PR preparation
 
 - Owner requested the final homepage branch be committed and opened against `dev`. Replaced the offers carousel arrow, counter and play/pause controls with centred dots, one per published offer. Dots have labelled 44px targets and an active state; choosing a dot, swiping or using keyboard arrows pauses autoplay. Reduced-motion, hover/focus and hidden-page safeguards remain.
@@ -21,7 +43,7 @@
 - Browser inspection attempted twice on the existing localhost preview; both CUA calls timed out before returning a tab. No new visual, overflow, physical-device or frame-rate acceptance is claimed. No hosted content changes or deployment performed.
 - PASS: scoped ESLint across the five edited TSX components; changed-component Prettier checks after correcting the hero formatting; `pnpm exec tsc --noEmit --incremental false`; `pnpm test` (21 files / 125 tests); `pnpm build` (compile, TypeScript and route generation); `git diff --check`. A final CSS-only rose surface adjustment distinguishes arrivals from collections. Worker build/runtime was not rerun for this pass. Changes remain local on the fresh branch.
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-03
 
 **Current milestone:** Stage 5/6 — customer reviews and admin experience (in progress by owner direction; UAT schema and product workflow checks pass, broader authenticated and Worker runtime acceptance remains incomplete)
 
@@ -631,6 +653,7 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - Placed published collections immediately below the single-fill hero curve, followed by four newest published products, offers, craft story, closing action and the footer feature panel. Reused the storefront product grid and publication ordering. Full-bleed offer banners fade into their text. Both galleries rotate automatically and accept native swiping without playback controls.
 - Chromium on localhost:3000 showed four arrivals, the requested order, zero horizontal overflow and a flush hero-to-collections boundary at 390, 768 and 1366 pixels. At phone width both rails advanced automatically. A simulated touch swipe moved offers from 301 to 555 pixels. Inspected the overlapping mobile footer panel. Reduced-motion settings disable automatic rotation and background drift.
 - TypeScript and scoped ESLint passed, npm test passed 72 tests, and git diff --check passed. Physical iOS and Worker preview were not checked in this pass.
+
 ## Collection and offer workflow simplification — 2026-11-28
 
 - Work is on `codex/admin-collection-offers-ux`, rebased onto `origin/dev` at `308b0a3`. Collection creation opens the new draft in its expanded workspace; its details, private image upload, image order, and publication controls are on that page. Offer creation returns to the selected offer workspace containing its rule, banner upload/edit/publish/archive controls, and the existing confirmation-backed availability switch.
@@ -751,7 +774,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - PASS locally: scoped ESLint on both edited components, `pnpm format:check`, `pnpm exec tsc --noEmit --incremental false`, `pnpm test` (21 files / 125 tests) and `git diff --check`. The full `pnpm lint` scan produced no output beyond its startup banner during a bounded 60-second run and was stopped; normal `pnpm typecheck` could not write `tsconfig.tsbuildinfo` under the current filesystem permissions, so the no-incremental TypeScript check was used instead.
 - GitHub Actions run 46304511558 then passed `pnpm lint`, format, typecheck, tests (125), Next build and `pnpm cf:build`. The PR remains open against `dev`; `deploy-uat` and `deploy-live` were skipped. This confirms build/adapter packaging, not a deployed UAT or live runtime preview.
 
-
 ### 2026-11-30 — Shop and product shopping experience (local)
 
 - Owner explicitly requested mobile/web shop UX and existing cart/checkout improvements. Fetched origin/dev and created codex/shop-mobile-redesign from ce202d1. Preserved pre-existing untracked workspace directories. No commit, push, PR, deployment, hosted data mutation or stage completion.
@@ -772,7 +794,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - Isolated guest production test on 127.0.0.1:3001: Buy now disabled until size chosen; selecting size enabled it; quantity zero disabled it; restoring one then clicking Buy now navigated to checkout with the exact selected fixture line. Server quote returned subtotal LKR 1,500, configured discount LKR 15 and delivery LKR 43, total LKR 1,528. Did not enter customer details or submit an order. Removed the temporary guest line through the cart UI and verified the guest bag returned to zero. Existing localhost account bag remained at its original two sets; no account-cart write was performed.
 - Preview restart briefly showed the catalogue's recoverable error state under restricted network access; a later connection refused/browser reset interrupted final production screenshots. Recovered through the existing localhost:3000 development preview and verified the final phone offer layout and all six widths there. This is viewport emulation, not physical-device acceptance.
 - Not run: automated browser test suite/axe/Lighthouse, physical iOS/Android, OS reduced-motion switching, tenth-speed animation playback, JS-disabled shopping, expanded authenticated-cart regression, SQL/RLS/concurrency tests or hosted Worker validation. Pagination links were unit/source checked; the current seven-product UAT result does not expose a second page, so multi-page browser acceptance remains outstanding. Existing genuine-photo, catalogue-content and release gates still apply.
-
 
 ### 2026-11-30 — Burgundy editorial shopping refinement (local)
 
@@ -797,7 +818,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 #### Final editorial verification
 
 - PASS: final pnpm build (compile/types/routes/optimization), pnpm format:check and git diff --check. Restored generated next-env.d.ts to its original dev type imports. No stage completion or deployment claimed.
-
 
 ### 2026-11-30 — Offer dots, collection portraits and navigation alignment
 
