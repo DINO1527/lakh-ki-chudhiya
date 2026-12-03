@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 type PageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function CustomerSecurityPage({ searchParams }: PageProps) {
-  await requireCustomer("/account/security");
+  const { user } = await requireCustomer("/account/security");
+  const canChangePassword = user.app_metadata.providers?.includes("email") ?? false;
   const params = await searchParams;
   const status = first(params.status);
   const error = first(params.error);
@@ -19,7 +20,11 @@ export default async function CustomerSecurityPage({ searchParams }: PageProps) 
     <main className="page-shell account-page" id="main-content">
       <p className="eyebrow">Customer account</p>
       <h1 className="page-heading">Account security</h1>
-      <p className="page-intro">Confirm your current password before changing it.</p>
+      <p className="page-intro">
+        {canChangePassword
+          ? "Confirm your current password before changing it."
+          : "This account uses an external sign-in provider. Manage its password with that provider."}
+      </p>
       {status === "updated" && (
         <p className="form-message" role="status">
           Password updated.
@@ -27,48 +32,52 @@ export default async function CustomerSecurityPage({ searchParams }: PageProps) 
       )}
       {error && (
         <p className="form-message form-message--error" role="alert">
-          {error === "current"
-            ? "Current password did not match."
-            : "Password could not be changed. Check the new password and confirmation."}
+          {error === "provider"
+            ? "This account does not use an email password. Manage password changes with your sign-in provider."
+            : error === "current"
+              ? "Current password did not match."
+              : "Password could not be changed. Check the new password and confirmation."}
         </p>
       )}
-      <form action={updateCustomerPassword} className="account-form">
-        <label>
-          Current password
-          <input
-            autoComplete="current-password"
-            maxLength={1_024}
-            name="current_password"
-            required
-            type="password"
-          />
-        </label>
-        <label>
-          New password
-          <input
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
-            name="new_password"
-            required
-            type="password"
-          />
-        </label>
-        <label>
-          Confirm new password
-          <input
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
-            name="confirm_password"
-            required
-            type="password"
-          />
-        </label>
-        <button className="button button--primary" type="submit">
-          Change password
-        </button>
-      </form>
+      {canChangePassword && (
+        <form action={updateCustomerPassword} className="account-form">
+          <label>
+            Current password
+            <input
+              autoComplete="current-password"
+              maxLength={1_024}
+              name="current_password"
+              required
+              type="password"
+            />
+          </label>
+          <label>
+            New password
+            <input
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              name="new_password"
+              required
+              type="password"
+            />
+          </label>
+          <label>
+            Confirm new password
+            <input
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={128}
+              name="confirm_password"
+              required
+              type="password"
+            />
+          </label>
+          <button className="button button--primary" type="submit">
+            Change password
+          </button>
+        </form>
+      )}
     </main>
   );
 }

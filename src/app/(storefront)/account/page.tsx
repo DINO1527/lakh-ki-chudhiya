@@ -9,15 +9,20 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default async function AccountPage() {
+export default async function AccountPage({
+  searchParams,
+}: Readonly<{
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}>) {
   const { supabase, user } = await requireCustomer();
-  const [{ data: profile }, { data: address }] = await Promise.all([
+  const [{ data: profile }, { data: address }, params] = await Promise.all([
     supabase
       .from("customer_profiles")
       .select("full_name, phone")
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase.from("customer_default_addresses").select("city").eq("user_id", user.id).maybeSingle(),
+    searchParams,
   ]);
 
   return (
@@ -25,6 +30,16 @@ export default async function AccountPage() {
       <p className="eyebrow">Welcome back</p>
       <h1 className="page-heading">Your account</h1>
       <p className="page-intro">Signed in as {user.email ?? "customer"}.</p>
+      {first(params.status) === "password-updated" && (
+        <p className="form-message" role="status">
+          Your password was updated.
+        </p>
+      )}
+      {first(params.error) === "signout" && (
+        <p className="form-message form-message--error" role="alert">
+          Sign-out could not be completed. Please try again.
+        </p>
+      )}
       {profile?.full_name && <p>{profile.full_name}</p>}
       <div className="account-card-grid">
         <Link className="account-card" href="/account/orders">
@@ -51,4 +66,8 @@ export default async function AccountPage() {
       </form>
     </main>
   );
+}
+
+function first(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }

@@ -3436,6 +3436,23 @@ main {
   margin-block: 1.5rem;
 }
 
+.account-auth-divider {
+  width: min(100%, 38rem);
+  margin: 1.5rem 0 0.75rem;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.account-auth-option {
+  display: grid;
+  width: min(100%, 38rem);
+  margin-block: 0.75rem 1.5rem;
+}
+
+.account-auth-option .button {
+  width: 100%;
+}
+
 .account-form h2 {
   margin: 0;
   font-family: var(--font-display);
