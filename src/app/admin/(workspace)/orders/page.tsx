@@ -42,7 +42,7 @@ export default async function AdminOrdersPage({
       {params.error ? (
         <AdminNotice tone="error">
           {params.error === "database_update"
-            ? "Order shortcuts need the latest database migration. No stock changed."
+            ? "This action needs the latest database migration. Nothing was saved."
             : params.error === "stale"
               ? "This order changed. Review its current status and retry."
               : "Could not save. Check stock, payment, delivery fee or return quantities."}
