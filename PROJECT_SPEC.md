@@ -5,6 +5,8 @@
 **Product:** Single-store e-commerce platform for handcrafted lac bangles  
 **Deployment:** Cloudflare Workers, Supabase and free-tier-first infrastructure
 
+**Owner checkout amendment — 2026-12-03:** New checkout offers cash on delivery and hosted card payment, replacing the seller/manual payment choice. WhatsApp remains optional support and historical order data, rather than a checkout requirement. No payment credentials are added now. Card processing uses the guarded PayHere boundary in ADR 0010 and stays unavailable until environment-specific configuration and sandbox acceptance. COD retains store/product eligibility and an optional store total limit. Staff confirmation reserves stock before card payment can start; verified payment is required before card dispatch. This supersedes the WhatsApp-only launch/deferred-card statements below only for this requested scope. No other stage/release gate is waived. See `docs/PAYMENTS.md`.
+
 ## 1. Mission and operating instructions
 
 Build a production-oriented, mobile-first, luxury lac bangle storefront and an integrated business management platform. The customer must be able to discover products, preview designs, choose size/colour, manage a cart, create an account, submit orders through WhatsApp and review purchased products. The owner must be able to manage the catalogue, stock, website content, customers, orders, reviews and future checkout methods without editing code.

@@ -52,6 +52,7 @@ export function ProductGallery({
               height={1000}
               key={selectedImage.id}
               loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
               sizes="(max-width: 52rem) 100vw, 50vw"
               src={selectedImage.url}
               unoptimized

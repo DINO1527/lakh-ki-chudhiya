@@ -1,3 +1,4 @@
+import stylingSubject from "../../../../public/images/home/lacora-styling-subject.webp";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Ruler, Sparkles } from "lucide-react";
@@ -49,9 +50,10 @@ export function HomeStyleStory() {
       </div>
       <div className={styles.art} data-editorial-art data-editorial-cutout>
         <Image
-          src="/images/home/lacora-styling-subject.webp"
+          src={stylingSubject}
           width={948}
           height={896}
+          unoptimized
           sizes="(max-width:900px) 120vw, 74vw"
           alt="Styling inspiration: burgundy and white bangles worn with a burgundy embroidered outfit"
         />

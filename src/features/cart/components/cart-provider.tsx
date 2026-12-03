@@ -15,6 +15,7 @@ import {
   mergeCartItems,
   normalizeCartItems,
   replaceCartItem,
+  removeSubmittedCartItems,
   type CartItem,
 } from "../domain/cart";
 
@@ -29,6 +30,7 @@ type CartContextValue = {
   replaceItem: (currentVariantId: string, nextVariantId: string, quantity: number) => void;
   removeItem: (variantId: string) => void;
   clearCart: () => void;
+  completeCheckout: (submitted: readonly CartItem[]) => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -120,11 +122,19 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
   }, [customerId, hydrated, items, pendingSyncStorageKey, storageKey]);
 
   const markAccountCartPending = useCallback(() => {
-    if (pendingSyncStorageKey) localStorage.setItem(pendingSyncStorageKey, "1");
+    try {
+      if (pendingSyncStorageKey) localStorage.setItem(pendingSyncStorageKey, "1");
+    } catch {
+      /* Storage can be unavailable; retain the in-memory cart. */
+    }
   }, [pendingSyncStorageKey]);
 
   const invalidateCheckoutKey = useCallback(() => {
-    sessionStorage.removeItem("lakh-checkout-idempotency-v1");
+    try {
+      sessionStorage.removeItem("lakh-checkout-idempotency-v1");
+    } catch {
+      /* Optional legacy cache. */
+    }
   }, []);
 
   const addItem = useCallback(
@@ -176,6 +186,14 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
     setItems([]);
   }, [invalidateCheckoutKey, markAccountCartPending]);
 
+  const completeCheckout = useCallback(
+    (submitted: readonly CartItem[]) => {
+      markAccountCartPending();
+      setItems((current) => removeSubmittedCartItems(current, submitted));
+    },
+    [markAccountCartPending],
+  );
+
   const value = useMemo<CartContextValue>(
     () => ({
       items,
@@ -188,6 +206,7 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
       replaceItem,
       removeItem,
       clearCart,
+      completeCheckout,
     }),
     [
       customerId,
@@ -199,6 +218,7 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
       replaceItem,
       removeItem,
       clearCart,
+      completeCheckout,
     ],
   );
 

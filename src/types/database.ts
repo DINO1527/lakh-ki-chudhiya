@@ -143,9 +143,27 @@ export type Database = {
       store_settings: TableDefinition<{
         singleton: boolean;
         cod_enabled: boolean;
+        card_enabled: boolean;
+        cod_max_total_minor: number | null;
         whatsapp_number: string | null;
         updated_at: string;
       }>;
+      card_payment_attempts: TableDefinition<
+        {
+          id: string;
+          order_id: string;
+          amount_minor: number;
+          currency: string;
+          mode: "sandbox" | "live";
+          merchant_id: string;
+          state: "pending" | "paid" | "failed" | "cancelled" | "review";
+          provider_payment_id: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        never,
+        never
+      >;
       offers: TableDefinition<{
         id: string;
         name: string;
@@ -269,14 +287,14 @@ export type Database = {
         total_minor: number | null;
         status: OrderStatus;
         payment_status: PaymentStatus;
-        payment_method: "manual" | "cod";
+        payment_method: "manual" | "cod" | "card";
         offer_id: string | null;
         offer_name_snapshot: string | null;
         offer_discount_basis_points: number | null;
         quote_hash: string | null;
         payment_refunded_at: string | null;
         payment_refund_note: string | null;
-        channel: "whatsapp";
+        channel: "whatsapp" | "web";
         created_at: string;
         updated_at: string;
       }>;
@@ -486,7 +504,7 @@ export type Database = {
           p_guest_access_hash?: string | null;
           p_idempotency_key: string;
           p_items: Json;
-          p_payment_method?: "manual" | "cod";
+          p_payment_method?: "cod" | "card";
         };
         Returns: Json;
       };
@@ -520,8 +538,40 @@ export type Database = {
         Args: { p_reference: string; p_access_hash: string };
         Returns: Json;
       };
-      save_commerce_settings: {
-        Args: { p_whatsapp_number: string | null; p_cod_enabled: boolean };
+      save_payment_settings: {
+        Args: {
+          p_whatsapp_number: string | null;
+          p_cod_enabled: boolean;
+          p_card_enabled: boolean;
+          p_cod_max_total_minor: number | null;
+          p_expected_updated_at: string;
+        };
+        Returns: undefined;
+      };
+      begin_card_payment: {
+        Args: {
+          p_reference: string;
+          p_customer_id: string | null;
+          p_guest_access_hash: string | null;
+          p_mode: string;
+          p_merchant_id: string;
+        };
+        Returns: Json;
+      };
+      close_uncharged_card_attempt: {
+        Args: { p_attempt_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      apply_card_payment_notification: {
+        Args: {
+          p_attempt_id: string;
+          p_payment_id: string;
+          p_amount_minor: number;
+          p_currency: string;
+          p_status_code: number;
+          p_mode: string;
+          p_merchant_id: string;
+        };
         Returns: undefined;
       };
       save_customer_account_details: {

@@ -81,7 +81,7 @@ export function StorefrontExperience({ children }: { children: ReactNode }) {
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
       const lenis = new Lenis({
-        lerp: 0.08,
+        lerp: 0.12,
         smoothWheel: true,
         syncTouch: false,
         autoRaf: false,

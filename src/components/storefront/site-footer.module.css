@@ -1,204 +1,168 @@
 .footer {
   position: relative;
   z-index: 4;
-  overflow: clip;
-  background: #500d1b;
-  color: white;
+  background: var(--color-brand);
+  color: var(--color-surface);
 }
 .inner {
   width: min(calc(100% - 2 * clamp(1.25rem, 5.5vw, 6rem)), 90rem);
   margin: auto;
-  padding: 5rem 0 1.25rem;
-}
-.invitation {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 2rem;
-  padding-bottom: 4rem;
-  border-bottom: 1px solid #ffffff25;
-}
-.eyebrow {
-  font-size: 0.6rem;
-  letter-spacing: 0.2em;
-  line-height: 1.7;
-}
-.invitation h2 {
-  font: 400 clamp(3rem, 5.8vw, 6.5rem) / 1.04 var(--font-display);
-  letter-spacing: -0.045em;
-  margin: 1.4rem 0 0;
-  color: white;
-}
-.roundLink {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: clamp(5rem, 10vw, 9rem);
-  aspect-ratio: 1;
-  border: 1px solid #ffffff70;
-  border-radius: 50%;
-  text-decoration: none;
-  color: white;
+  padding: 2.5rem 0 1rem;
 }
 .grid {
   display: grid;
-  grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr));
-  gap: 2rem;
-  padding-block: 3.5rem;
+  grid-template-columns: 1fr 0.7fr 1.1fr;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  padding-bottom: 1.75rem;
 }
 .brand {
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.6rem;
   font: 400 2.2rem/1 var(--font-display);
   text-decoration: none;
 }
 .brand span {
-  font: 500 0.5rem/1.5 var(--font-body);
+  font: 500 0.55rem/1.5 var(--font-body);
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
 }
 .brandBlock p {
   font-size: 0.8rem;
-  line-height: 1.8;
+  line-height: 1.7;
   color: #e7cbd5;
 }
-.grid nav {
+.socials {
+  display: flex;
+  gap: 0.5rem;
+}
+.socials a,
+.backTop span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff60;
+  border-radius: 50%;
+}
+.links,
+.contact {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
 }
-.grid h3 {
-  margin: 0 0 1rem;
-  font: 500 0.58rem/1.6 var(--font-body);
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: #dba9bb;
+.grid h2 {
+  margin: 0 0 0.6rem;
+  font: 600 0.75rem/1.6 var(--font-body);
+  color: #e7cbd5;
 }
-.grid nav a {
-  display: inline-flex;
+.links a,
+.contact a {
+  display: flex;
   align-items: center;
+  gap: 0.65rem;
   min-height: 44px;
-  font-size: 0.78rem;
-  text-decoration: none;
+  max-width: 100%;
+  font-size: 0.82rem;
   line-height: 1.5;
+  text-decoration: none;
 }
-.grid nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.4em;
+.contact svg {
+  flex-shrink: 0;
 }
-.signature {
-  font: 400 clamp(5rem, 20.5vw, 23rem) / 0.85 var(--font-display);
-  letter-spacing: -0.065em;
-  text-align: center;
-  white-space: nowrap;
-  padding: 0.1em 0 0.12em;
-  perspective: 1000px;
-}
-.signature span {
-  display: inline-block;
-  vertical-align: top;
-  font: 400 0.065em var(--font-body);
-  margin-top: 1.5em;
-  letter-spacing: 0;
+.contact span {
+  overflow-wrap: anywhere;
 }
 .bottom {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid #ffffff25;
-  font-size: 0.6rem;
+  gap: 0.5rem 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ffffff30;
+  font-size: 0.75rem;
   color: #e7cbd5;
 }
 .bottom p {
   margin: 0;
 }
+.bottom nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.bottom nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
 .backTop {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   min-height: 44px;
   color: white;
   text-decoration: none;
 }
 .footer a:focus-visible {
   outline: 2px solid white;
-  outline-offset: 5px;
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .links a:hover,
+  .contact a:hover,
+  .bottom nav a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .socials a:hover,
+  .backTop:hover span {
+    background: white;
+    color: var(--color-brand);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .socials a,
+  .backTop span {
+    transition:
+      background-color 150ms ease-out,
+      color 150ms ease-out;
+  }
 }
 @media (max-width: 56rem) {
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2rem;
+    grid-template-columns: 1fr 1fr;
   }
   .brandBlock {
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
   }
+}
+@media (max-width: 36rem) {
   .inner {
-    padding-top: 3rem;
-  }
-  .invitation {
-    padding-bottom: 2.5rem;
-  }
-  .invitation h2 {
-    font-size: clamp(2.6rem, 7.5vw, 4rem);
-  }
-  .roundLink {
-    width: 4.2rem;
-  }
-  .roundLink svg {
-    width: 25px;
-  }
-  .bottom {
-    flex-wrap: wrap;
-  }
-  .bottom > span {
-    display: none;
-  }
-  .signature {
-    font-size: 20vw;
-  }
-  .grid nav a {
-    font-size: 0.75rem;
-  }
-  .inner {
+    padding-top: 2rem;
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .roundLink,
-  .roundLink svg {
-    transition:
-      transform 0.6s,
-      background 0.4s,
-      color 0.4s;
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
   }
-  .roundLink:hover {
-    background: white;
-    color: #500d1b;
-    transform: rotate(-8deg);
+  .brandBlock {
+    grid-column: auto;
   }
-  .roundLink:hover svg {
-    transform: translate(3px, -3px);
+  .links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+    width: 100%;
   }
-}
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .signature {
-      animation: signatureArrival linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 100%;
-    }
-    @keyframes signatureArrival {
-      from {
-        transform: perspective(1000px) rotateX(30deg) translateY(25px);
-        opacity: 0.4;
-      }
-      to {
-        transform: none;
-        opacity: 1;
-      }
-    }
+  .links h2 {
+    grid-column: 1 / -1;
+  }
+  .bottom nav {
+    order: 1;
+    width: 100%;
   }
 }
