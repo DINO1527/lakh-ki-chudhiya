@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AdminLinkPending } from "./admin-link-pending";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -72,6 +73,7 @@ export function AdminNavigation({
                   />
                 </svg>
                 <span className="admin-navigation__label">{item.label}</span>
+                <AdminLinkPending />
               </Link>
             </li>
           );

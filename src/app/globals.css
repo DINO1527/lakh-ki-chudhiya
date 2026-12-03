@@ -8967,3 +8967,160 @@ body:has(.home-page) {
     position: static;
   }
 }
+
+/* Admin work remains visible while route content and forms resolve. */
+.admin-entry-loading {
+  padding: clamp(1rem, 4vw, 4rem);
+  background: white;
+  min-height: 100svh;
+}
+.admin-loading {
+  display: grid;
+  gap: 1rem;
+}
+.admin-loading > p {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.admin-loading__title,
+.admin-loading__tabs,
+.admin-loading__row,
+.admin-loading__field {
+  background: var(--admin-line, #e9dfd6);
+  border-radius: 0.5rem;
+}
+.admin-loading__title {
+  width: min(16rem, 65%);
+  height: 2.5rem;
+}
+.admin-loading__tabs {
+  height: 3rem;
+}
+.admin-loading__row {
+  height: 3.5rem;
+  margin-block: 0.75rem;
+}
+.admin-loading__field {
+  height: 4.5rem;
+  margin-block: 1.25rem;
+  max-width: 42rem;
+}
+.admin-link-pending {
+  display: inline-flex;
+  margin-left: auto;
+}
+.admin-stock-fields {
+  display: grid;
+  gap: 1rem;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.admin-stock-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.admin-stock-modes [aria-pressed="true"] {
+  background: var(--admin-accent);
+  color: white;
+  border-color: var(--admin-accent);
+}
+.admin-stock-stepper {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+  gap: 0.5rem;
+}
+.admin-stock-stepper button {
+  min-height: 2.75rem;
+  display: grid;
+  place-items: center;
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  border: 1px solid var(--admin-line);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.admin-stock-stepper button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.admin-stock-stepper input {
+  text-align: center;
+  min-width: 0;
+}
+.admin-stock-preview {
+  background: var(--admin-canvas);
+  border: 1px solid var(--admin-line);
+  border-radius: 0.75rem;
+  padding: 0.9rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.admin-stock-feedback,
+.admin-confirm-message {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.feedback-animation {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+}
+.feedback-animation__player,
+.feedback-animation__fallback {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+.feedback-animation__player {
+  opacity: 0;
+}
+.feedback-animation[data-ready="true"] .feedback-animation__player {
+  opacity: 1;
+}
+.feedback-animation[data-ready="true"] .feedback-animation__fallback {
+  opacity: 0;
+}
+.admin-button .feedback-animation {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex-basis: 1.2rem;
+  background: white;
+  border-radius: 50%;
+}
+.admin-order-details {
+  border-block: 1px solid var(--admin-line);
+  padding-block: 0.75rem;
+}
+.admin-order-details > summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  align-content: center;
+  font-weight: 650;
+}
+.admin-order-details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin-loading__row,
+  .admin-loading__field,
+  .admin-loading__title,
+  .admin-loading__tabs {
+    animation: admin-skeleton-pulse 1.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes admin-skeleton-pulse {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.85;
+  }
+}

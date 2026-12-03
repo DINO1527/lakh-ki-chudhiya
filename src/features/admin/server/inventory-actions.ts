@@ -1,78 +1,53 @@
 "use server";
-
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireStaff } from "./access";
 import { logAdminActionFailure } from "./action-logger";
-import { formText, integer } from "./form-values";
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-export async function adjustInventory(formData: FormData): Promise<never> {
-  const variantId = formData.get("variant_id");
-  const rawReturnProductId = formData.get("return_product_id");
-  const requestedProductId =
-    typeof rawReturnProductId === "string" && UUID_PATTERN.test(rawReturnProductId)
-      ? rawReturnProductId
-      : null;
-  const delta = integer(formText(formData, "quantity_delta", 12));
-  const reason = formText(formData, "reason", 500);
-  if (
-    typeof variantId !== "string" ||
-    !UUID_PATTERN.test(variantId) ||
-    delta === null ||
-    delta === 0 ||
-    !reason
-  ) {
-    redirect(inventoryErrorLocation(formData, "invalid", requestedProductId));
-  }
-
+import { formText, validUuid } from "./form-values";
+import { inventoryDelta, type InventoryAdjustmentState } from "../domain/inventory-adjustment";
+export async function adjustInventory(
+  _previous: InventoryAdjustmentState,
+  formData: FormData,
+): Promise<InventoryAdjustmentState> {
   const { supabase } = await requireStaff();
-  let returnProductId: string | null = null;
-  if (requestedProductId) {
-    const { data: variant } = await supabase
-      .from("product_variants")
-      .select("product_id")
-      .eq("id", variantId)
-      .maybeSingle();
-    if (variant?.product_id === requestedProductId) returnProductId = requestedProductId;
+  const variantId = formText(formData, "variant_id", 36);
+  const key = formText(formData, "idempotency_key", 36);
+  const delta = inventoryDelta(formData.get("direction"), formData.get("quantity"));
+  const reason = formText(formData, "reason", 500);
+  if (!validUuid(variantId) || !validUuid(key) || delta === null || !reason)
+    return { status: "error", message: "Enter whole sets and a reason." };
+  try {
+    const { error } = await supabase.rpc("adjust_inventory_once", {
+      p_idempotency_key: key,
+      p_variant_id: variantId,
+      p_quantity_delta: delta,
+      p_reason: reason,
+    });
+    if (error) {
+      logAdminActionFailure("adjustInventory", "inventory_movements", error.code);
+      return {
+        status: "error",
+        message:
+          error.code === "PGRST202" || error.code === "42883"
+            ? "Stock controls need the latest database migration. No adjustment was applied."
+            : error.code === "42501"
+              ? "Your staff access does not allow this change."
+              : "Stock was not changed. Refresh quantities and check reserved stock before retrying.",
+      };
+    }
+  } catch {
+    return {
+      status: "error",
+      message: "Could not confirm the result. Check stock history before submitting again.",
+    };
   }
-  const { error } = await supabase.rpc("adjust_inventory", {
-    p_variant_id: variantId,
-    p_quantity_delta: delta,
-    p_reason: reason,
-  });
-  if (error) {
-    logAdminActionFailure("adjustInventory", "inventory_movements", error.code);
-    const reason =
-      error.code === "PGRST202" || error.code === "42883"
-        ? "database_update"
-        : error.code === "42501"
-          ? "permission"
-          : "adjust";
-    redirect(inventoryErrorLocation(formData, reason, returnProductId));
-  }
-
   revalidatePath("/admin");
   revalidatePath("/admin/inventory");
-  if (returnProductId) revalidatePath(`/admin/products/${returnProductId}`);
+  revalidatePath("/admin/products", "layout");
   revalidatePath("/shop");
+  revalidatePath("/products/[slug]", "page");
   revalidatePath("/");
-  redirect(
-    returnProductId
-      ? `/admin/products/${returnProductId}?section=product-variants&stock=saved`
-      : "/admin/inventory?saved=1",
-  );
-}
-
-function inventoryErrorLocation(
-  formData: FormData,
-  error: "invalid" | "adjust" | "database_update" | "permission",
-  returnProductId: string | null,
-): string {
-  const query = new URLSearchParams({ error });
-  const sku = (formText(formData, "return_sku", 64) ?? "").replace(/[^\p{L}\p{N}-]/gu, "");
-  if (sku) query.set("q", sku);
-  if (returnProductId) query.set("return_product_id", returnProductId);
-  return `/admin/inventory?${query.toString()}`;
+  return {
+    status: "success",
+    message: (delta > 0 ? "Added " : "Removed ") + Math.abs(delta) + " sets.",
+  };
 }

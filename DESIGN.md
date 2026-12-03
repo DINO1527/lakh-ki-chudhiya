@@ -59,3 +59,7 @@ Phones use a dedicated Back/title/bag toolbar, a floating catalogue navigation d
 ## Order and review refinement — 2026-12-03
 
 Order details use a clear status panel, saved-item cards, delivery snapshot and a separate payment/price summary. Desktop places the summary beside the details; phones stack them. Review editing belongs to order details. Each purchased item shows its saved review and moderation state, with one active editor across the order. Touch-sized star choices, a character counter, explicit moderation copy, disabled pending actions, inline failures and return-to-trigger focus replace repeated always-open forms. Package/number markers identify immutable order items without inventing product-photo snapshots.
+
+## Admin stock and fulfilment direction — 2026-12-03
+
+Use compact labelled icon actions and content-only loading inside the persistent admin shell. Stock uses Add/Remove, +/- steps, numeric on-hand/reserved/available quantities and a before/after preview. Orders emphasise confirmation, dispatch and explicit delivery confirmation; preparation steps can be recorded atomically by Dispatch. Payment stays separate. Return inspection shows the classified count and restores only verified sellable sets. A shared lazy-loaded Lottie library supplies success/error/save/confirm/delivery/processing feedback with static reduced-motion alternatives. Storefront loading is scoped to the storefront route group.
