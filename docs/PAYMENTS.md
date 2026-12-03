@@ -14,7 +14,7 @@ Staff see payment attempts, environment, state, saved amount and provider refere
 
 ## Configuration when the owner is ready
 
-Do not configure or activate now. First review/apply `20261203030000_card_cod_checkout.sql` to the explicitly approved UAT database through the existing migration workflow. The migration adds disabled card settings, removes COD's WhatsApp constraint, retires the old settings RPC, updates quote/order RPCs, and adds payment attempts/backend functions. Existing manual orders are preserved. UAT schema acceptance must precede promotion of the identical migration to live.
+Do not configure or activate now. First review/apply `20261203040000_card_cod_checkout.sql` to the explicitly approved UAT database through the existing migration workflow. The migration adds disabled card settings, removes COD's WhatsApp constraint, retires the old settings RPC, updates quote/order RPCs, and adds payment attempts/backend functions. Existing manual orders are preserved. UAT schema acceptance must precede promotion of the identical migration to live.
 
 Use only environment-scoped Worker secrets for `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` and `SUPABASE_PAYMENT_CALLBACK_KEY`. The callback key must be the matching isolated Supabase project's backend service-role/secret credential; the public key cannot execute these RPCs. It is elevated: never expose it through `NEXT_PUBLIC_*`, browser bundles, logs, admin forms, screenshots or source. The app uses it only in server-only payment handlers. No actual values were added; `.env.example` contains blank names.
 

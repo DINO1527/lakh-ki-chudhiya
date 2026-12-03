@@ -1,4 +1,5 @@
 import "server-only";
+import { createPublishedMediaUrlCache } from "./published-media-url-cache";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import {
@@ -812,21 +813,30 @@ function takeMediaPerOwner(
   });
 }
 
+const reusePublishedMediaUrls = createPublishedMediaUrlCache();
+
 async function signPublicImages(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   rows: readonly PublicMediaRow[],
 ): Promise<PublicImage[] | null> {
   if (rows.length === 0) return [];
-  const { data, error } = await supabase.storage.from("product-media").createSignedUrls(
+  // Current published rows are always re-read above; only the one-hour image URL is reused.
+  const urls = await reusePublishedMediaUrls(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
     rows.map((row) => row.storage_path),
-    3_600,
+    async (paths) => {
+      const { data, error } = await supabase.storage
+        .from("product-media")
+        .createSignedUrls(paths, 3_600);
+      return error || !data ? null : data.map((item) => (item.error ? null : item.signedUrl));
+    },
   );
-  if (error || !data) return null;
+  if (!urls) return null;
 
   const images: PublicImage[] = [];
   for (const [index, row] of rows.entries()) {
-    const signedUrl = data[index]?.signedUrl;
-    if (!signedUrl || data[index]?.error) return null;
+    const signedUrl = urls[index];
+    if (!signedUrl) return null;
     images.push({ id: row.id, url: signedUrl, altText: row.alt_text, sortOrder: row.sort_order });
   }
   return images;

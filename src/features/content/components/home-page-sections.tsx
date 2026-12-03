@@ -1,3 +1,6 @@
+import workshop from "../../../../public/images/home/handcrafted-lac-bangle-workshop.webp";
+import workshopMobile from "../../../../public/images/home/handcrafted-lac-bangle-workshop-mobile.webp";
+import craftDetail from "../../../../public/images/home/lacora-craft-detail.webp";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -117,17 +120,20 @@ export function HomePageSections({
       >
         <ScrollReveal className={styles.storyImages}>
           <div className={styles.storyLarge} data-cinematic-image>
-            <Image
-              src="/images/home/handcrafted-lac-bangle-workshop.webp"
-              alt="Lac bangles being shaped by hand at a workshop bench"
-              fill
-              unoptimized
-              sizes="(max-width: 768px) 90vw, 50vw"
-            />
+            <picture>
+              <source media="(max-width: 768px)" srcSet={workshopMobile.src} />
+              <Image
+                src={workshop}
+                alt="Lac bangles being shaped by hand at a workshop bench"
+                fill
+                unoptimized
+                sizes="(max-width: 768px) 90vw, 50vw"
+              />
+            </picture>
           </div>
           <div className={styles.storyDetail}>
             <Image
-              src="/images/home/lacora-craft-detail.webp"
+              src={craftDetail}
               alt="Hands finishing the surface of a patterned lac bangle"
               fill
               unoptimized

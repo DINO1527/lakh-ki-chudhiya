@@ -12,6 +12,7 @@ declare
   reserved_before integer;
   receipt_key uuid := gen_random_uuid();
   return_key uuid := gen_random_uuid();
+  event_count_before integer;
   event_count integer;
 begin
   if has_function_privilege('anon', 'public.advance_admin_order(uuid,text,text,text)', 'execute')
@@ -61,23 +62,27 @@ begin
   exception when serialization_failure then null;
   end;
   begin
-    perform public.advance_admin_order(order_id, 'pending_confirmation', 'delivered', 'Invalid jump');
+    perform public.transition_order(order_id, 'delivered', 'Direct delivery jump');
     raise exception 'Delivery skipped actual dispatch';
   exception when invalid_parameter_value then null;
   end;
-  perform public.advance_admin_order(order_id, 'pending_confirmation', 'confirmed', 'Reserve fixture');
-  if (select reserved_quantity from public.product_variants where id = variant_id) <> reserved_before + 1
-    or (select stock_on_hand from public.product_variants where id = variant_id) <> stock_before then
-    raise exception 'Confirmation did not reserve exactly once';
+  select count(*) into event_count_before
+  from public.order_events
+  where order_events.order_id = admin_order_progress.order_id;
+  perform public.advance_admin_order(order_id, 'pending_confirmation', 'delivered', 'Customer receipt verified');
+  select count(*) into event_count
+  from public.order_events
+  where order_events.order_id = admin_order_progress.order_id;
+  if event_count - event_count_before <> 5 then
+    raise exception 'Bulk delivery did not record every intermediate stage';
   end if;
-  perform public.advance_admin_order(order_id, 'confirmed', 'dispatched', 'Parcel handed over');
-  select count(*) into event_count from public.order_events where order_events.order_id = admin_order_progress.order_id;
-  perform public.advance_admin_order(order_id, 'confirmed', 'dispatched', 'Parcel handed over');
+  perform public.advance_admin_order(order_id, 'pending_confirmation', 'delivered', 'Customer receipt verified');
   if (select stock_on_hand from public.product_variants where id = variant_id) <> stock_before - 1
     or (select reserved_quantity from public.product_variants where id = variant_id) <> reserved_before then
-    raise exception 'Dispatch or dispatch replay changed stock incorrectly';
+    raise exception 'Bulk delivery or replay changed stock incorrectly';
   end if;
-  if (select count(*) from public.order_events where order_events.order_id = admin_order_progress.order_id) <> event_count then
+  if (select count(*) from public.order_events
+      where order_events.order_id = admin_order_progress.order_id) <> event_count then
     raise exception 'Dispatch replay duplicated events';
   end if;
   if (select payment_status from public.orders where id = order_id) <> 'unpaid' then

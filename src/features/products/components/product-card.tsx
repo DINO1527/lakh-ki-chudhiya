@@ -53,6 +53,7 @@ export function ProductCard({
                 className="product-card__image"
                 fill
                 loading={priorityImage ? "eager" : "lazy"}
+                fetchPriority={priorityImage ? "high" : "auto"}
                 sizes="(max-width: 36rem) calc(50vw - 1.2rem), (max-width: 70rem) 31vw, 22rem"
                 src={product.images[0].url}
                 unoptimized

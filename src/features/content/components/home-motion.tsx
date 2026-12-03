@@ -113,9 +113,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             scrollTrigger: {
               trigger: chapter,
               start: "top top",
-              end: desktop ? "+=85%" : "+=35%",
-              pin: true,
-              pinSpacing: true,
+              end: "bottom top",
               scrub: 1,
               invalidateOnRefresh: true,
             },
@@ -146,76 +144,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
               },
             },
           );
-          el.querySelectorAll<HTMLElement>(
-            "section:not([data-cinematic-hero]):not([data-cinematic-chapter])",
-          ).forEach((section) => {
-            const heading = section.querySelector("h2");
-            if (heading)
-              gsap.fromTo(
-                heading,
-                { yPercent: 65, clipPath: "inset(0 0 100% 0)", opacity: 0 },
-                {
-                  yPercent: 0,
-                  clipPath: "inset(0 0 0% 0)",
-                  opacity: 1,
-                  duration: 1.15,
-                  ease: "power4.out",
-                  scrollTrigger: { trigger: heading, start: "top 92%", once: true },
-                },
-              );
-            const cards = Array.from(section.querySelectorAll("[data-cinematic-card]")).filter(
-              (card) => !card.closest("[data-rail-copy]"),
-            );
-            if (cards.length)
-              gsap.fromTo(
-                cards,
-                { y: desktop ? 65 : 32, opacity: 0 },
-                {
-                  y: 0,
-                  opacity: 1,
-                  clearProps: "transform,opacity",
-                  duration: 1.1,
-                  stagger: 0.12,
-                  ease: "power3.out",
-                  scrollTrigger: { trigger: section, start: "top 80%", once: true },
-                },
-              );
-          });
-          el.querySelectorAll<HTMLElement>("[data-cinematic-image]").forEach((image) => {
-            gsap.fromTo(
-              image,
-              { clipPath: "inset(12% 8% 12% 8% round 3rem)", scale: 0.94 },
-              {
-                clipPath: "inset(0% 0% 0% 0% round .5rem)",
-                scale: 1,
-                ease: "none",
-                scrollTrigger: { trigger: image, start: "top 90%", end: "center 55%", scrub: 0.8 },
-              },
-            );
-          });
-          el.querySelectorAll<HTMLElement>("[data-section-chapter]").forEach((section) => {
-            gsap.fromTo(
-              section,
-              { clipPath: "inset(8% 0 0 round 2rem 2rem 0 0)" },
-              {
-                clipPath: "inset(0% 0 0 round 0rem)",
-                ease: "none",
-                scrollTrigger: { trigger: section, start: "top 95%", end: "top 60%", scrub: 0.45 },
-              },
-            );
-          });
-          // Brief reading holds, including on phones; tall chapters stop at their end.
-          el.querySelectorAll<HTMLElement>("[data-section-chapter]").forEach((section) => {
-            ScrollTrigger.create({
-              trigger: section,
-              start: () =>
-                section.scrollHeight <= innerHeight - 108 ? "top 108px" : "bottom bottom",
-              end: () => "+=" + Math.round(innerHeight * (desktop ? 0.22 : 0.12)),
-              pin: true,
-              pinSpacing: true,
-              invalidateOnRefresh: true,
-            });
-          });
+          // Shopping sections stay in normal flow, with content visible immediately.
           gsap.to("[data-hero-copy]", {
             y: desktop ? -65 : -30,
             opacity: 0.2,
@@ -226,19 +155,10 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             gsap.fromTo(
               art,
               {
-                y: desktop ? 70 : 35,
-                rotationX: desktop ? 9 : 5,
-                rotationY: desktop ? -6 : -3,
-                scale: 0.93,
-                opacity: 0.65,
-                transformPerspective: 1400,
+                y: 12,
               },
               {
-                y: desktop ? -25 : -10,
-                rotationX: 0,
-                rotationY: 0,
-                scale: 1,
-                opacity: 1,
+                y: -12,
                 ease: "none",
                 scrollTrigger: {
                   trigger: art,
@@ -260,11 +180,14 @@ export function HomeMotion({ children }: { children: ReactNode }) {
               scrollTrigger: { trigger: chapter, start: "top 90%", end: "top 35%", scrub: 0.5 },
             },
           );
-          const refresh = () => ScrollTrigger.refresh();
-          void document.fonts.ready.then(refresh);
-          const images = Array.from(el.querySelectorAll("img"));
-          images.forEach((img) => img.addEventListener("load", refresh, { once: true }));
-          return () => images.forEach((img) => img.removeEventListener("load", refresh));
+          // Images reserve their dimensions; a late download does not require a layout refresh.
+          let disposed = false;
+          void document.fonts.ready.then(() => {
+            if (!disposed) ScrollTrigger.refresh(true);
+          });
+          return () => {
+            disposed = true;
+          };
         },
       );
     }, el);

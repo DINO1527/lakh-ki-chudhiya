@@ -46,7 +46,7 @@ export default async function AdminOrdersPage({
           {params.error === "reconcile"
             ? "Payment attempt could not be closed. Verify no charge with PayHere, wait at least 30 minutes, then reload the order before retrying."
             : params.error === "database_update"
-              ? "Order shortcuts need the latest database migration. No stock changed."
+              ? "This action needs the latest database migration. Nothing was saved."
               : params.error === "stale"
                 ? "This order changed. Review its current status and retry."
                 : "Could not save. Check stock, payment, delivery fee or return quantities."}

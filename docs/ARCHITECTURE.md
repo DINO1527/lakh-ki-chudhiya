@@ -47,3 +47,12 @@ Use separate checkout mode and payment provider availability. No fake provider i
 ## Cinematic storefront boundary
 
 The storefront layout mounts StorefrontExperience outside its route content. It owns Lenis/GSAP ticker synchronization, a lazy persistent WebGL scene, route curtains and motion/visibility policy; admin routes do not mount this provider. Content-owned HomeMotion scopes ScrollTrigger choreography and the pure cinematic-pose projection supplies viewport-safe model framing. Shared geometry is in bangle-model.tsx; the replaced one-hero scene/layout helpers were removed. The canvas remains mounted but hidden/inactive off home. Motion does not fetch privileged data or determine commerce rules. See ADR 0007 for the owner authorization, dependencies, licensing and responsive behavior.
+
+
+## Public image reuse — 2026-12-03
+
+Homepage WebP artwork is imported statically and served unoptimized at content-hashed Next asset URLs, allowing long-lived immutable browser caching without runtime image transformations. The workshop picture selects the existing smaller mobile asset. Above-fold product images receive explicit fetch priority; other images retain lazy loading.
+
+Public catalogue queries still run on each request. Only paths returned by those published-record queries enter a bounded 256-entry, project/path-keyed, five-minute in-memory URL cache. The original signed URLs last one hour; their exact reuse lets the browser and Storage CDN reuse downloaded images. There is no shared page, customer data, draft-media, or service-worker cache expansion. Signing failures fail closed and do not cache partial batches. Isolate reuse is opportunistic: a cold Worker signs again. Asset replacement uses existing random paths. Already issued signed URLs retain their existing one-hour access lifetime; this change does not provide immediate revocation.
+
+References reviewed: [Supabase signed URL cache keys](https://supabase.com/docs/guides/storage/cdn/smart-cdn), [GSAP safe refresh](https://gsap.com/docs/v3/Plugins/ScrollTrigger/static.refresh%28%29/), local Next 16.4.6 image/CSS/headers guides, and [caret styling](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/caret-color).
