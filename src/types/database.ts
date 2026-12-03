@@ -51,7 +51,9 @@ type AdminResourceType =
   | "staff_member"
   | "store_settings"
   | "offer"
-  | "order";
+  | "offer_media"
+  | "order"
+  | "product_review";
 type OrderStatus =
   | "pending_confirmation"
   | "confirmed"
@@ -92,6 +94,7 @@ export type Database = {
         set_count: number;
         delivery_fee_minor: number | null;
         cod_enabled: boolean;
+        reviews_enabled: boolean;
         status: ProductStatus;
         sort_order: number;
         published_at: string | null;
@@ -157,6 +160,24 @@ export type Database = {
         created_at: string;
         updated_at: string;
       }>;
+      offer_media: TableDefinition<{
+        id: string;
+        offer_id: string;
+        storage_path: string;
+        alt_text: string;
+        status: ProductStatus;
+        sort_order: number;
+        created_at: string;
+        updated_at: string;
+      }>;
+      admin_media_cleanup: TableDefinition<
+        {
+          storage_path: string;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       staff_members: TableDefinition<{
         user_id: string;
         role: "owner" | "staff";
@@ -201,6 +222,14 @@ export type Database = {
         user_id: string;
         full_name: string;
         phone: string;
+        created_at: string;
+        updated_at: string;
+      }>;
+      customer_default_addresses: TableDefinition<{
+        user_id: string;
+        address: string;
+        city: string;
+        postal_code: string;
         created_at: string;
         updated_at: string;
       }>;
@@ -289,14 +318,45 @@ export type Database = {
         reason: string;
         created_at: string;
       }>;
+      product_reviews: TableDefinition<{
+        id: string;
+        order_item_id: string;
+        order_id: string;
+        product_id: string;
+        user_id: string;
+        rating: number;
+        comment: string;
+        status: "pending" | "approved" | "rejected";
+        moderated_by: string | null;
+        moderated_at: string | null;
+        created_at: string;
+        updated_at: string;
+      }>;
     };
     Views: { [_ in never]: never };
     Functions: {
+      move_product_display_order: {
+        Args: { p_product_id: string; p_sort_order: number };
+        Returns: undefined;
+      };
+      get_public_low_stock_variants: {
+        Args: { p_product_ids: string[] };
+        Returns: {
+          product_id: string;
+          variant_id: string;
+          size_code: string | null;
+          available_quantity: number;
+        }[];
+      };
       has_admin_role: {
         Args: { p_roles?: string[] };
         Returns: boolean;
       };
       publish_product: {
+        Args: { p_product_id: string };
+        Returns: undefined;
+      };
+      unpublish_product: {
         Args: { p_product_id: string };
         Returns: undefined;
       };
@@ -308,7 +368,15 @@ export type Database = {
         Args: { p_media_id: string; p_product_id: string };
         Returns: undefined;
       };
+      delete_product_media: {
+        Args: { p_product_id: string; p_media_id: string };
+        Returns: string;
+      };
       publish_product_media: {
+        Args: { p_media_id: string; p_product_id: string };
+        Returns: undefined;
+      };
+      unpublish_product_media: {
         Args: { p_media_id: string; p_product_id: string };
         Returns: undefined;
       };
@@ -319,6 +387,30 @@ export type Database = {
       archive_collection_media: {
         Args: { p_media_id: string; p_collection_id: string };
         Returns: undefined;
+      };
+      delete_collection_media: {
+        Args: { p_collection_id: string; p_media_id: string };
+        Returns: string;
+      };
+      delete_collection: {
+        Args: { p_collection_id: string };
+        Returns: string[];
+      };
+      create_collection_draft: {
+        Args: { p_name: string; p_slug: string; p_description: string };
+        Returns: string;
+      };
+      add_collection_media: {
+        Args: { p_collection_id: string; p_storage_path: string; p_alt_text: string };
+        Returns: string;
+      };
+      move_collection_order: {
+        Args: { p_collection_id: string; p_direction: string };
+        Returns: boolean;
+      };
+      move_collection_media_order: {
+        Args: { p_collection_id: string; p_media_id: string; p_direction: string };
+        Returns: boolean;
       };
       set_product_collections: {
         Args: { p_product_id: string; p_collection_ids: string[] };
@@ -331,6 +423,23 @@ export type Database = {
       manage_staff_member: {
         Args: { p_user_id: string; p_role: "owner" | "staff"; p_is_active: boolean };
         Returns: undefined;
+      };
+      list_staff_members_with_email: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          email: string | null;
+          role: string;
+          is_active: boolean;
+          created_at: string;
+        }[];
+      };
+      manage_staff_member_by_email: {
+        Args: { p_email: string; p_role: "owner" | "staff"; p_is_active: boolean };
+        Returns: undefined;
+      };
+      get_admin_actor_emails: {
+        Args: { p_user_ids: string[] };
+        Returns: { user_id: string; email: string | null }[];
       };
       set_homepage_content: {
         Args: {
@@ -385,6 +494,16 @@ export type Database = {
         Args: { p_whatsapp_number: string | null; p_cod_enabled: boolean };
         Returns: undefined;
       };
+      save_customer_account_details: {
+        Args: {
+          p_full_name: string;
+          p_phone: string;
+          p_delivery_address: string;
+          p_delivery_city: string;
+          p_delivery_postal_code: string;
+        };
+        Returns: undefined;
+      };
       save_offer: {
         Args: {
           p_offer_id: string | null;
@@ -398,6 +517,18 @@ export type Database = {
           p_is_enabled: boolean;
         };
         Returns: string;
+      };
+      replace_offer_banner: {
+        Args: { p_offer_id: string; p_storage_path: string; p_alt_text: string };
+        Returns: string[];
+      };
+      delete_offer_media: {
+        Args: { p_offer_id: string; p_media_id: string };
+        Returns: string;
+      };
+      delete_offer: {
+        Args: { p_offer_id: string };
+        Returns: string[];
       };
       get_active_storefront_offers: {
         Args: { p_limit?: number };
@@ -434,6 +565,18 @@ export type Database = {
           p_reason: string;
         };
         Returns: undefined;
+      };
+      submit_product_review: {
+        Args: { p_order_item_id: string; p_rating: number; p_comment: string };
+        Returns: string;
+      };
+      moderate_product_review: {
+        Args: { p_review_id: string; p_status: string };
+        Returns: undefined;
+      };
+      get_product_review_summary: {
+        Args: { p_product_id: string };
+        Returns: { average_rating: number; review_count: number }[];
       };
     };
     Enums: { [_ in never]: never };

@@ -1,66 +1,49 @@
 "use client";
-
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import styles from "./scroll-reveal.module.css";
 
-type ScrollRevealProps = {
-  children: ReactNode;
-  className?: string;
-  delayMs?: number;
-};
-
+type ScrollRevealProps = { children: ReactNode; className?: string; delayMs?: number };
 export function ScrollReveal({ children, className, delayMs = 0 }: ScrollRevealProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
-  const [visible, setVisible] = useState(true);
-
   useEffect(() => {
     const element = ref.current;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-    if (!element || reduceMotion.matches || !("IntersectionObserver" in window)) {
-      setReady(true);
-      setVisible(true);
+    if (!element || element.closest("[data-home-cinematic]") || !("IntersectionObserver" in window))
       return;
-    }
-
-    setVisible(element.getBoundingClientRect().top < window.innerHeight * 0.92);
-    setReady(true);
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
-    );
-
-    const revealPassedSection = () => {
-      if (element.getBoundingClientRect().top <= window.innerHeight * 0.92) {
-        setVisible(true);
-        observer.unobserve(element);
-        window.removeEventListener("scroll", revealPassedSection);
-      }
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let observer: IntersectionObserver | undefined;
+    const reveal = () => {
+      element.dataset.revealVisible = "true";
+      observer?.disconnect();
     };
-
-    observer.observe(element);
-    window.addEventListener("scroll", revealPassedSection, { passive: true });
-
+    const updatePreference = () => {
+      observer?.disconnect();
+      if (preference.matches || element.getBoundingClientRect().top <= window.innerHeight) {
+        reveal();
+        return;
+      }
+      if (element.dataset.revealVisible === "true") return;
+      element.dataset.revealReady = "true";
+      element.dataset.revealVisible = "false";
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting || entry.boundingClientRect.bottom < 0) reveal();
+        },
+        { rootMargin: "48px 0px", threshold: 0 },
+      );
+      observer.observe(element);
+    };
+    updatePreference();
+    preference.addEventListener("change", updatePreference);
     return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", revealPassedSection);
+      observer?.disconnect();
+      preference.removeEventListener("change", updatePreference);
     };
   }, []);
-
   return (
     <div
-      className={`${styles.reveal}${className ? ` ${className}` : ""}`}
-      data-reveal-ready={ready ? "true" : undefined}
-      data-reveal-visible={visible ? "true" : "false"}
       ref={ref}
-      style={{ "--reveal-delay": `${delayMs}ms` } as CSSProperties}
+      className={[styles.reveal, className].filter(Boolean).join(" ")}
+      style={{ "--reveal-delay": Math.min(Math.max(delayMs, 0), 210) + "ms" } as CSSProperties}
     >
       {children}
     </div>

@@ -22,6 +22,11 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient<Database>(url, key, {
+    auth: { flowType: "pkce" },
+    cookieOptions: {
+      sameSite: "lax",
+      secure: !["localhost", "127.0.0.1", "[::1]"].includes(request.nextUrl.hostname),
+    },
     cookies: {
       getAll() {
         return request.cookies.getAll();

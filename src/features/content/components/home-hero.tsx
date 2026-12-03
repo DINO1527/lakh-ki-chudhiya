@@ -1,10 +1,9 @@
 "use client";
-
 import Link from "next/link";
-import { useCallback, useState } from "react";
-import { WaveDivider } from "@/components/shared/wave-divider";
-import { BangleExperience } from "./bangle-experience";
-
+import { ArrowUpRight, ArrowDown, MoveUpRight } from "lucide-react";
+import { useCinematicScene } from "./cinematic-context";
+import { BanglePoster } from "./bangle-poster";
+import styles from "./home-hero.module.css";
 type HomeHeroProps = {
   eyebrow: string;
   title: string;
@@ -12,50 +11,94 @@ type HomeHeroProps = {
   ctaLabel: string;
   ctaHref: string;
 };
-
 export function HomeHero({ eyebrow, title, body, ctaLabel, ctaHref }: HomeHeroProps) {
-  const [introStarted, setIntroStarted] = useState(false);
-  const [introComplete, setIntroComplete] = useState(true);
-  const handleIntroStart = useCallback(() => {
-    setIntroStarted(true);
-    setIntroComplete(false);
-  }, []);
-  const handleIntroComplete = useCallback(() => setIntroComplete(true), []);
-
+  const { ready } = useCinematicScene();
   return (
-    <section
-      aria-labelledby="home-title"
-      className={`home-hero${!introStarted && !introComplete ? " is-intro-pending" : ""}${introStarted && !introComplete ? " is-intro-running" : ""}${introComplete ? " is-intro-complete" : ""}`}
-    >
-      <div className="home-hero__copy">
-        <p className="home-hero__eyebrow">
-          <span aria-hidden="true" className="home-hero__eyebrow-line" />
-          {eyebrow}
-        </p>
-        <h1 className="home-hero__title" id="home-title">
-          {title}
-        </h1>
-        <p className="home-hero__description">{body}</p>
-        <div className="home-hero__actions">
-          <Link className="button home-hero__button" href={ctaHref}>
-            {ctaLabel}
-            <span aria-hidden="true">↗</span>
-          </Link>
-          <Link className="home-hero__story-link" href="#craftsmanship">
-            Our craftsmanship <span aria-hidden="true">↓</span>
-          </Link>
+    <>
+      <section
+        className={styles.hero}
+        data-cinematic-hero
+        data-home-tone="dark"
+        data-nav-surface="#500d1b"
+        aria-labelledby="home-title"
+      >
+        <div className={styles.topline}>
+          <span>{eyebrow}</span>
+          <span>
+            COLOUR / CRAFT / CHARACTER <MoveUpRight size={14} aria-hidden="true" />
+          </span>
         </div>
-        <div className="home-hero__footnote">
-          <span aria-hidden="true" className="home-hero__footnote-rule" />
-          Made by hand. Made to feel like you.
+        <div className={styles.copy} data-hero-copy>
+          <p className={styles.kicker} data-hero-enter>
+            A romance in the circles
+          </p>
+          <h1 id="home-title" className={styles.title}>
+            {title.split(" ").map((word, index) => (
+              <span className={styles.word} key={index}>
+                <span data-hero-word>{word} </span>
+              </span>
+            ))}
+          </h1>
+          <p className={styles.description} data-hero-enter>
+            {body}
+          </p>
+          <div className={styles.actions} data-hero-enter>
+            <Link className={styles.primary} href={ctaHref}>
+              {ctaLabel}
+              <ArrowUpRight size={19} aria-hidden="true" />
+            </Link>
+            <Link className={styles.storyLink} href="#sculpture-chapter">
+              The art of the circle <ArrowDown size={16} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
-      </div>
-
-      <div className="home-hero__art">
-        <BangleExperience onIntroStart={handleIntroStart} onIntroComplete={handleIntroComplete} />
-      </div>
-
-      <WaveDivider placement="hero" />
-    </section>
+        <div className={styles.art} data-scene-ready={ready}>
+          <BanglePoster className={styles.poster} />
+        </div>
+        <div className={styles.heroBottom}>
+          <span className={styles.edition}>A STUDY IN COLOUR & FORM</span>
+        </div>
+      </section>
+      <section
+        className={styles.chapter}
+        id="sculpture-chapter"
+        data-cinematic-chapter
+        data-home-tone="dark"
+        data-nav-surface="#500d1b"
+        aria-labelledby="sculpture-title"
+      >
+        <div className={styles.chapterBreak} data-hero-break aria-hidden="true">
+          <span>THE NEXT CHAPTER</span>
+          <span>COLOUR IN MOTION</span>
+        </div>
+        <div className={styles.chapterHeading}>
+          <p className={styles.kicker}>THE ART OF THE CIRCLE</p>
+          <h2 id="sculpture-title" data-chapter-title>
+            Extraordinary.
+            <br />
+            <em>From every angle.</em>
+          </h2>
+        </div>
+        <span className={styles.chapterOutline} aria-hidden="true">
+          LACORA
+        </span>
+        {!ready && <BanglePoster className={styles.chapterPoster} />}
+        <div className={styles.chapterNotes}>
+          <p>
+            <span>01 — COLOUR</span>Deep burgundy.
+            <br />
+            Luminous white.
+          </p>
+          <p>
+            <span>02 — FORM</span>Five circles.
+            <br />
+            Endless expression.
+          </p>
+        </div>
+        <Link href="#home-catalogue" className={styles.chapterLink}>
+          Find your colour <ArrowDown size={17} aria-hidden="true" />
+        </Link>
+      </section>
+    </>
   );
 }

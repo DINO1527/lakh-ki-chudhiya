@@ -1,55 +1,71 @@
 import Link from "next/link";
-import { WaveDivider } from "@/components/shared/wave-divider";
+import { ArrowUpRight, ArrowUp } from "lucide-react";
 import styles from "./site-footer.module.css";
-
 export function SiteFooter() {
   return (
-    <footer className={`${styles.footer} site-footer`} id="site-footer">
-      <WaveDivider placement="footer" />
+    <footer className={styles.footer} id="site-footer" data-home-tone="dark">
       <div className={styles.inner}>
+        <div className={styles.invitation}>
+          <div>
+            <p className={styles.eyebrow}>THE NEXT CHAPTER IS YOURS</p>
+            <h2>
+              A little colour.
+              <br />
+              <em>A little more you.</em>
+            </h2>
+          </div>
+          <Link
+            href="/shop"
+            className={styles.roundLink}
+            aria-label="Explore the Lacora collection"
+          >
+            <ArrowUpRight size={34} strokeWidth={1} />
+          </Link>
+        </div>
         <div className={styles.grid}>
           <div className={styles.brandBlock}>
-            <Link aria-label="Lacora home" className={styles.wordmark} href="/">
-              <span aria-hidden="true" className={styles.brandSeal}>
-                L
-              </span>
-              <span className={styles.wordmarkText}>
-                <strong>Lacora</strong>
-                <small>Handcrafted lac bangles</small>
-              </span>
+            <Link href="/" className={styles.brand}>
+              Lacora<span>A romance in the circles</span>
             </Link>
-            <p>Explore published designs, confirmed sizes, and clear ordering details.</p>
+            <p>
+              Handcrafted lac bangles.
+              <br />
+              Colour, craft and character.
+            </p>
           </div>
-
-          <details className={styles.navigation} open>
-            <summary className={styles.navHeading}>Shop</summary>
-            <nav aria-label="Shop links">
-              <Link href="/shop">Shop all designs</Link>
-              <Link href="/collections">Collections</Link>
-              <Link href="/#latest-arrivals">Latest arrivals</Link>
-            </nav>
-          </details>
-
-          <details className={styles.navigation} open>
-            <summary className={styles.navHeading}>Customer care</summary>
-            <nav aria-label="Customer care links">
-              <Link href="/size-guide">Bangle size guide</Link>
-              <Link href="/#whatsapp-help">Ordering assistance</Link>
-            </nav>
-          </details>
-
-          <details className={styles.navigation} open>
-            <summary className={styles.navHeading}>Our story</summary>
-            <nav aria-label="Story and contact links">
-              <Link href="/#craftsmanship">Our craftsmanship</Link>
-              <Link href="/#whatsapp-help">Contact the store</Link>
-            </nav>
-          </details>
+          <nav aria-label="Shop links">
+            <h3>Discover</h3>
+            <Link href="/shop">All designs</Link>
+            <Link href="/collections">Our collections</Link>
+            <Link href="/#home-catalogue">The latest edit</Link>
+          </nav>
+          <nav aria-label="Customer care links">
+            <h3>A little guidance</h3>
+            <Link href="/size-guide">Find your size</Link>
+            <Link href="/account">Your account</Link>
+            <Link href="/cart">Your shopping bag</Link>
+          </nav>
+          <nav aria-label="Story and contact links">
+            <h3>Behind the circle</h3>
+            <Link href="/#craftsmanship">Our craftsmanship</Link>
+            <Link href="/#sculpture-chapter">The art of lac</Link>
+          </nav>
+          <nav aria-label="Policy links">
+            <h3>Policies</h3>
+            <Link href="/policies/returns">Returns & refunds</Link>
+            <Link href="/policies/privacy">Privacy policy</Link>
+            <Link href="/policies/terms">Terms & conditions</Link>
+          </nav>
         </div>
-
+        <div className={styles.signature} aria-hidden="true">
+          LACORA<span>✳</span>
+        </div>
         <div className={styles.bottom}>
           <p>© {new Date().getFullYear()} Lacora</p>
-          <p>Handcrafted lac bangles by Lacora</p>
+          <span>Made by hand. Made to feel like you.</span>
+          <a href="#main-content" className={styles.backTop}>
+            Back to top <ArrowUp size={15} />
+          </a>
         </div>
       </div>
     </footer>

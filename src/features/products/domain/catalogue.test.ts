@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCataloguePageHref,
+  cataloguePageNumbers,
   describeOfferTerms,
-  isUatFixtureSlug,
   normalizeCatalogueFilters,
 } from "./catalogue";
-
-describe("isUatFixtureSlug", () => {
-  it("recognizes reserved UAT-only catalogue slugs", () => {
-    expect(isUatFixtureSlug("uat-sample-bangle")).toBe(true);
-    expect(isUatFixtureSlug("ruby-crimson-set")).toBe(false);
-  });
-});
 
 describe("normalizeCatalogueFilters", () => {
   it("keeps safe, bounded URL-addressable filters", () => {
@@ -52,6 +45,11 @@ describe("normalizeCatalogueFilters", () => {
 });
 
 describe("buildCataloguePageHref", () => {
+  it("keeps the newest sort and resets pagination when changing filters", () => {
+    const filters = normalizeCatalogueFilters({ sort: "newest", size: "2-6", page: "7" });
+    expect(filters.sort).toBe("newest");
+    expect(buildCataloguePageHref({ ...filters, sizeCode: "" }, 1)).toBe("/shop?sort=newest");
+  });
   it("preserves filters when building a pagination link", () => {
     expect(
       buildCataloguePageHref(
@@ -68,6 +66,16 @@ describe("buildCataloguePageHref", () => {
   });
 });
 
+describe("cataloguePageNumbers", () => {
+  it("keeps the current page and endpoints without unbounded navigation", () => {
+    expect(cataloguePageNumbers(1, 1)).toEqual([1]);
+    expect(cataloguePageNumbers(1, 10)).toEqual([1, 2, 10]);
+    expect(cataloguePageNumbers(5, 10)).toEqual([1, 4, 5, 6, 10]);
+    expect(cataloguePageNumbers(10, 10)).toEqual([1, 9, 10]);
+    expect(cataloguePageNumbers(5000, 10000)).toHaveLength(5);
+  });
+});
+
 describe("describeOfferTerms", () => {
   it("describes a product offer using complete-set quantities", () => {
     expect(
@@ -80,6 +88,7 @@ describe("describeOfferTerms", () => {
         minimumSets: 3,
         discountBasisPoints: 1_000,
         endsAt: null,
+        bannerImage: null,
       }),
     ).toBe("Save 10% when you buy 3 or more complete sets of Ruby Crimson Set.");
   });
@@ -95,6 +104,7 @@ describe("describeOfferTerms", () => {
         minimumSets: 1,
         discountBasisPoints: 1_250,
         endsAt: null,
+        bannerImage: null,
       }),
     ).toBe("Save 12.5% when you buy 1 or more complete set from the Pastel collection.");
   });

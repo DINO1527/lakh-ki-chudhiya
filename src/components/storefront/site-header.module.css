@@ -1,0 +1,200 @@
+.header:global(.site-header) {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  padding: 0.8rem clamp(1rem, 3vw, 3rem);
+  border: 0;
+  box-shadow: none;
+  background: #fff;
+  color: #500d1b;
+}
+.header :global(.site-header__inner) {
+  width: min(100%, 90rem);
+  min-height: 4rem;
+  gap: 1.5rem;
+  margin: auto;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid #500d1b18;
+  border-radius: 1.2rem;
+  background: #ffffffeb;
+  box-shadow: 0 0.5rem 2rem #30051008;
+  backdrop-filter: blur(16px);
+}
+.header :global(.wordmark) {
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+.header :global(.wordmark__mark) {
+  height: 40px;
+  width: 40px;
+  border-radius: 0.35rem;
+}
+.header :global(.wordmark__name) {
+  font: 500 1.7rem/1 var(--font-display);
+  letter-spacing: 0.07em;
+}
+.header :global(.wordmark__caption) {
+  font-size: 0.45rem;
+  letter-spacing: 0.12em;
+}
+.header :global(.site-nav) {
+  gap: 0.3rem;
+}
+.header :global(.site-nav__link) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.65rem 0.95rem;
+  border: 0;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  text-decoration: none;
+}
+.header :global(.site-nav__link:hover),
+.header :global(.site-nav__link.is-active) {
+  background: #500d1b0b;
+}
+.header :global(.site-header__actions) {
+  gap: 0.25rem;
+}
+.header :global(.icon-link),
+.header :global(.site-header__login) {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+.header :global(.site-header__login) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.7rem;
+}
+:global(body[data-home-tone="dark"]) .header:global(.site-header) {
+  background: var(--home-nav-surface, #500d1b);
+  color: var(--home-nav-ink, white);
+}
+:global(body[data-home-tone="dark"]) .header :global(.site-header__inner) {
+  background: var(--home-nav-surface, #500d1b);
+  border-color: #ffffff24;
+  box-shadow: none;
+}
+:global(body[data-home-tone="dark"]) .header :global(.site-nav__link.is-active),
+:global(body[data-home-tone="dark"]) .header :global(.site-nav__link:hover) {
+  background: #ffffff15;
+  color: white;
+}
+:global(body[data-home-tone="dark"]) .header :global(.mobile-menu__panel a) {
+  color: #500d1b;
+}
+:global(body[data-home-tone="light"]) .header:global(.site-header) {
+  background: var(--home-nav-surface, #fff);
+}
+:global(body[data-home-tone="light"]) .header :global(.site-header__inner) {
+  background: var(--home-nav-surface, #fff);
+}
+.header :global(.mobile-menu__panel) {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  width: min(24rem, calc(100vw - 2rem));
+  border: 1px solid #500d1b15;
+  border-radius: 1.3rem;
+  background: white;
+  color: #500d1b;
+  padding: 1rem;
+  box-shadow: 0 1.5rem 4rem #30051025;
+}
+.header :global(.mobile-menu__link) {
+  min-height: 52px;
+  padding: 1rem;
+  border-radius: 0.7rem;
+  font: 400 1.5rem/1.2 var(--font-display);
+}
+.header :global(.mobile-menu__link.is-active) {
+  background: #f8eff2;
+}
+.header :global(.mobile-menu__account) {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  margin-top: 1rem;
+  border-top: 1px solid #500d1b18;
+  padding: 1rem 0.7rem 0.5rem;
+  font-size: 0.8rem;
+}
+@media (max-width: 56rem) {
+  .header:global(.site-header) {
+    padding: 0.55rem 0.75rem;
+  }
+  .header :global(.site-header__inner) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    min-height: 3.5rem;
+    border-radius: 1rem;
+  }
+  .header :global(.site-nav--desktop) {
+    display: none !important;
+  }
+  .header :global(.site-header__actions) {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .header :global(.mobile-menu) {
+    display: block;
+  }
+  .header :global(.wordmark__name) {
+    font-size: 1.45rem;
+  }
+  .header :global(.wordmark__caption) {
+    font-size: 0.37rem;
+  }
+  .header :global(.site-header__login span) {
+    display: none;
+  }
+  .header :global(.site-header__login) {
+    padding: 0;
+  }
+  .header :global(.wordmark__mark) {
+    height: 34px;
+    width: 34px;
+  }
+  .header :global(.icon-link--search) {
+    display: none;
+  }
+}
+@media (max-width: 23rem) {
+  .header :global(.wordmark__caption) {
+    display: none;
+  }
+  .header :global(.wordmark__name) {
+    font-size: 1.25rem;
+  }
+  .header :global(.wordmark__mark) {
+    height: 30px;
+    width: 30px;
+  }
+  .header :global(.site-header__actions) {
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .header :global(.mobile-menu[open] .mobile-menu__panel) {
+    animation: menuEnter 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes menuEnter {
+    from {
+      opacity: 0;
+      transform: translateY(-12px);
+      clip-path: inset(0 0 100% 0 round 1rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      clip-path: inset(0 round 1rem);
+    }
+  }
+}

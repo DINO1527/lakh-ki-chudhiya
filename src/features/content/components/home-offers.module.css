@@ -1,0 +1,126 @@
+.offers {
+  padding: var(--home-section-space) var(--home-gutter);
+  background: #500d1b;
+  color: #fff;
+  overflow: clip;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  margin-bottom: 3rem;
+}
+.eyebrow,
+.label {
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  font-weight: 600;
+  line-height: 1.7;
+  margin: 0;
+}
+.heading h2 {
+  font: 400 clamp(3.5rem, 6.8vw, 7rem) / 0.98 var(--font-display);
+  letter-spacing: -0.05em;
+  margin: 1rem 0 0;
+  color: inherit;
+}
+.heading > p {
+  max-width: 30ch;
+  font-size: 0.87rem;
+  line-height: 1.8;
+  color: #ecd5dc;
+}
+
+.slide {
+  margin: 0;
+  animation: offerArrival 450ms ease both;
+}
+@keyframes offerArrival {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide {
+    animation: none;
+  }
+}
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid #ffffff30;
+  border-radius: 0.75rem;
+  background: #300510;
+  color: white;
+  box-shadow: 0 1.5rem 3rem #23050c30;
+}
+.card > img {
+  object-fit: contain;
+}
+.card:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 5px;
+}
+.caption {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  padding-top: 1rem;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  color: #ecd5dc;
+}
+.controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.15rem;
+  margin-top: 1.25rem;
+}
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+.controls button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.controls button span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+}
+.controls button[aria-pressed="true"] span {
+  opacity: 1;
+}
+@media (max-width: 56rem) {
+  .heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .heading h2 {
+    font-size: clamp(3.3rem, 12vw, 5rem);
+  }
+  .card {
+    border-radius: 0.5rem;
+  }
+}

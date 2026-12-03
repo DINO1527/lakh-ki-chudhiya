@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import "@/components/storefront/shopping-experience.css";
+import { StorefrontExperience } from "@/components/storefront/storefront-experience";
 import { SiteFooter } from "@/components/storefront/site-footer";
 import { SiteHeader } from "@/components/storefront/site-header";
 import { MobileNavigation } from "@/components/storefront/mobile-navigation";
@@ -30,12 +32,14 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
 
   return (
     <CartProvider customerId={customerId} initialItems={initialItems} key={customerId ?? "guest"}>
-      <div className="storefront-shell">
-        <SiteHeader isSignedIn={customerId !== null} />
-        {children}
-        <SiteFooter />
-        <MobileNavigation isSignedIn={customerId !== null} />
-      </div>
+      <StorefrontExperience>
+        <div className="storefront-shell">
+          <SiteHeader isSignedIn={customerId !== null} />
+          {children}
+          <SiteFooter />
+          <MobileNavigation isSignedIn={customerId !== null} />
+        </div>
+      </StorefrontExperience>
     </CartProvider>
   );
 }

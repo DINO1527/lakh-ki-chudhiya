@@ -1,32 +1,94 @@
+import { AdminPersistedForm } from "@/features/admin/components/admin-persisted-form";
+import { AdminFormNavigation } from "@/features/admin/components/admin-section-tabs";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminNotice, AdminPageHeader, StatusBadge } from "@/features/admin/components/admin-ui";
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  Barcode,
+  BadgePercent,
+  CircleDollarSign,
+  FileText,
+  Gem,
+  Image as ImageIcon,
+  Layers,
+  Link2,
+  Package,
+  Ruler,
+  Sparkles,
+  Trash2,
+  Truck,
+} from "lucide-react";
+import {
+  AdminNotice,
+  AdminPageHeader,
+  AdminSectionHeading,
+  StatusBadge,
+} from "@/features/admin/components/admin-ui";
+import { AdminDialog } from "@/features/admin/components/admin-dialog";
+import { AdminFieldLabel } from "@/features/admin/components/admin-field-label";
+import { AdminProductSectionTabs } from "@/features/admin/components/admin-product-section-tabs";
+import { AdminSubmitButton } from "@/features/admin/components/admin-submit-button";
+import { ImageUploadPreview } from "@/features/admin/components/image-upload-preview";
 import { ConfirmButton } from "@/features/admin/components/confirm-button";
+import { getProductPublishBlockers } from "@/features/admin/domain/product-publish-readiness";
 import {
   archiveProduct,
-  archiveProductImage,
+  deleteProductImage,
   publishProduct,
   publishProductImage,
+  unpublishProductImage,
   saveProductVariant,
-  setProductCollections,
+  setProductCollectionsAndContinue,
   updateProductImage,
-  updateProduct,
+  updateProductAndContinue,
   uploadProductImage,
 } from "@/features/admin/server/product-actions";
 import { requireStaff } from "@/features/admin/server/access";
+import { logAdminQueryFailure } from "@/features/admin/server/action-logger";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PRODUCT_EDITOR_SECTIONS = [
+  { id: "product-details", label: "Details & reviews" },
+  { id: "product-collections", label: "Collections" },
+  { id: "product-variants", label: "Sizes & prices" },
+  { id: "product-images", label: "Photos" },
+] as const;
 
 const statusMessages: Record<string, string> = {
   saved: "Changes saved.",
   created: "Draft created. Add at least one variant and image before publishing.",
   published: "Product published. It is now eligible to appear in the public catalogue.",
   archived: "Product archived and removed from public catalogue results.",
+  drafted: "Product returned to drafts and removed from the storefront.",
   "media=uploaded": "Image uploaded privately as a draft asset.",
-  "media=archived": "Image archived. It can no longer be signed for public viewing.",
+  "media=deleted": "Image permanently deleted.",
   "media=updated": "Image details saved.",
   "media=published": "Image published to the product gallery.",
+  "media=drafted": "Image returned to drafts and hidden from the product gallery.",
+  "stock=saved": "Stock saved. Continue with the product checks and publish when ready.",
+};
+
+const productErrorMessages: Readonly<Record<string, string>> = {
+  media_limit:
+    "A product can have up to 20 active gallery images. Delete an active image before adding another.",
+  last_image:
+    "A published product must keep at least one published photo. Publish another photo first.",
+  order:
+    "Product details were saved, but the catalogue position could not be updated. Refresh and try again.",
+  publish_requirements: "Complete the product publishing checklist below before trying again.",
+  database_update:
+    "The database is missing an admin workflow update. Apply the current admin migrations, then retry.",
+  permission:
+    "Your staff access does not allow this change. Ask the store owner to check your role.",
+  missing_record: "This product or photo is no longer available. Refresh the page and try again.",
+  storage_cleanup:
+    "The image record was deleted, but its private storage file could not be removed. Ask an owner to review storage cleanup.",
+  media_publish: "This photo could not be published. Refresh the photo list and try again.",
+  media_unpublish:
+    "This photo could not be returned to drafts. A published product must keep a published photo.",
+  invalid: "Check the highlighted product fields and try again.",
 };
 
 export default async function AdminProductEditorPage({
@@ -39,45 +101,93 @@ export default async function AdminProductEditorPage({
   const [{ id }, query, { supabase }] = await Promise.all([params, searchParams, requireStaff()]);
   if (!UUID_PATTERN.test(id)) notFound();
 
-  const [productResult, variantsResult, collectionsResult, linksResult, mediaResult] =
-    await Promise.all([
-      supabase
-        .from("products")
-        .select(
-          "id, slug, title, description, material, care_instructions, set_count, delivery_fee_minor, cod_enabled, status, sort_order, updated_at",
-        )
-        .eq("id", id)
-        .maybeSingle(),
-      supabase
-        .from("product_variants")
-        .select(
-          "id, sku, size_code, inner_diameter_mm, price_minor, compare_at_price_minor, stock_on_hand, reserved_quantity, is_active, is_available",
-        )
-        .eq("product_id", id)
-        .order("sku", { ascending: true })
-        .limit(500),
-      supabase
-        .from("collections")
-        .select("id, name, status")
-        .order("sort_order")
-        .order("name")
-        .limit(1_000),
-      supabase
-        .from("product_collections")
-        .select("collection_id")
-        .eq("product_id", id)
-        .limit(1_000),
-      supabase
-        .from("product_media")
-        .select("id, storage_path, alt_text, status, sort_order")
-        .eq("product_id", id)
-        .order("sort_order")
-        .limit(100),
-    ]);
+  const [
+    productResult,
+    variantsResult,
+    collectionsResult,
+    linksResult,
+    mediaResult,
+    productCountResult,
+    reviewSettingsResult,
+  ] = await Promise.all([
+    supabase
+      .from("products")
+      .select(
+        "id, slug, title, description, material, care_instructions, set_count, delivery_fee_minor, cod_enabled, status, sort_order, updated_at",
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("product_variants")
+      .select(
+        "id, sku, size_code, inner_diameter_mm, price_minor, compare_at_price_minor, stock_on_hand, reserved_quantity, is_active, is_available",
+      )
+      .eq("product_id", id)
+      .order("sku", { ascending: true })
+      .limit(500),
+    supabase
+      .from("collections")
+      .select("id, name, status")
+      .order("sort_order")
+      .order("name")
+      .limit(1_000),
+    supabase.from("product_collections").select("collection_id").eq("product_id", id).limit(1_000),
+    supabase
+      .from("product_media")
+      .select("id, storage_path, alt_text, media_type, status, sort_order")
+      .eq("product_id", id)
+      .order("sort_order")
+      .limit(100),
+    supabase.from("products").select("id", { count: "exact", head: true }),
+    supabase.from("products").select("reviews_enabled").eq("id", id).maybeSingle(),
+  ]);
 
+  if (productResult.error)
+    logAdminQueryFailure("loadProduct", "products", productResult.error.code);
+  if (variantsResult.error)
+    logAdminQueryFailure("loadProductVariants", "product_variants", variantsResult.error.code);
+  if (collectionsResult.error)
+    logAdminQueryFailure("loadProductCollections", "collections", collectionsResult.error.code);
+  if (linksResult.error)
+    logAdminQueryFailure(
+      "loadProductCollectionLinks",
+      "product_collections",
+      linksResult.error.code,
+    );
+  if (mediaResult.error)
+    logAdminQueryFailure("loadProductMedia", "product_media", mediaResult.error.code);
+  if (productCountResult.error)
+    logAdminQueryFailure("countProductsForOrder", "products", productCountResult.error.code);
+  const reviewSettingColumnMissing = ["PGRST204", "42703", "42501"].includes(
+    reviewSettingsResult.error?.code ?? "",
+  );
+  if (reviewSettingsResult.error && !reviewSettingColumnMissing)
+    logAdminQueryFailure("loadProductReviewSetting", "products", reviewSettingsResult.error.code);
   if (!productResult.data) notFound();
-  const product = productResult.data;
+  const product = {
+    ...productResult.data,
+    reviews_enabled: reviewSettingsResult.data?.reviews_enabled ?? true,
+  };
+  const maximumProductPosition = Math.max(0, (productCountResult.count ?? 1) - 1);
+  const sectionParam = Array.isArray(query.section) ? query.section[0] : query.section;
+  const initialActiveSection = PRODUCT_EDITOR_SECTIONS.some(
+    (section) => section.id === sectionParam,
+  )
+    ? sectionParam
+    : PRODUCT_EDITOR_SECTIONS[0].id;
+  const productDisplayPosition = Math.min(maximumProductPosition, Math.max(0, product.sort_order));
   const variants = variantsResult.data ?? [];
+  const publishBlockers = getProductPublishBlockers({
+    title: product.title,
+    careInstructions: product.care_instructions,
+    setCount: product.set_count,
+    deliveryFeeMinor: product.delivery_fee_minor,
+    variants,
+    media: mediaResult.data ?? [],
+  });
+  if (variantsResult.error || mediaResult.error) {
+    publishBlockers.push("Refresh this page to verify the size and image requirements.");
+  }
   const collections = collectionsResult.data ?? [];
   const selectedCollectionIds = new Set((linksResult.data ?? []).map((link) => link.collection_id));
   const media = await Promise.all(
@@ -88,12 +198,14 @@ export default async function AdminProductEditorPage({
       return { ...item, signedUrl: data?.signedUrl ?? null };
     }),
   );
+  const publishedImageCount = media.filter((item) => item.status === "published").length;
   const errorValue = Array.isArray(query.error) ? query.error[0] : query.error;
   const flashValue = [
     query.saved ? "saved" : "",
     query.created ? "created" : "",
     query.published ? "published" : "",
     query.archived ? "archived" : "",
+    query.stock === "saved" ? "stock=saved" : "",
   ].find(Boolean);
 
   return (
@@ -101,7 +213,6 @@ export default async function AdminProductEditorPage({
       <AdminPageHeader
         eyebrow={`Product · ${product.slug}`}
         title={product.title}
-        description="Follow the setup guide below. Each section saves on its own; publish only when the product is ready for shoppers."
         action={
           <Link
             className="admin-button admin-button--secondary"
@@ -115,19 +226,19 @@ export default async function AdminProductEditorPage({
       {query.media === "uploaded" ? (
         <AdminNotice tone="success">{statusMessages["media=uploaded"]}</AdminNotice>
       ) : null}
-      {query.media === "archived" ? (
-        <AdminNotice tone="success">{statusMessages["media=archived"]}</AdminNotice>
+      {query.media === "deleted" ? (
+        <AdminNotice tone="success">{statusMessages["media=deleted"]}</AdminNotice>
       ) : null}
       {query.media === "updated" || query.media === "published" ? (
         <AdminNotice tone="success">{statusMessages[`media=${query.media}`]}</AdminNotice>
       ) : null}
+      {query.media === "drafted" ? (
+        <AdminNotice tone="success">{statusMessages["media=drafted"]}</AdminNotice>
+      ) : null}
       {errorValue ? (
         <AdminNotice tone="error">
-          {errorValue === "media_limit"
-            ? "A product can have up to 20 active gallery images. Archive one before adding another."
-            : errorValue === "last_image"
-              ? "Keep one published image on a published product. Archive the product first to remove the last image."
-              : "The change could not be saved. Check required fields and try again."}
+          {productErrorMessages[errorValue] ??
+            "The change could not be saved. Check required fields and try again."}
         </AdminNotice>
       ) : null}
       {productResult.error ||
@@ -140,92 +251,36 @@ export default async function AdminProductEditorPage({
         </AdminNotice>
       ) : null}
 
-      <section aria-labelledby="product-setup-heading" className="admin-workflow">
-        <div className="admin-workflow__heading">
-          <div>
-            <p className="admin-eyebrow">Suggested order</p>
-            <h2 id="product-setup-heading">Product setup</h2>
-          </div>
-          <p>
-            Save each section with its own button. Stock is managed separately by size in Inventory.
-          </p>
-        </div>
-        <ol className="admin-workflow__steps">
-          <li>
-            <a href="#product-details">
-              <span className="admin-workflow__number">1</span>
-              <span>
-                <strong>Product details</strong>
-                <small>Name, set size, delivery and COD</small>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="#product-collections">
-              <span className="admin-workflow__number">2</span>
-              <span>
-                <strong>Collections</strong>
-                <small>Group the product for browsing</small>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="#product-variants">
-              <span className="admin-workflow__number">3</span>
-              <span>
-                <strong>Sizes and prices</strong>
-                <small>Each size is a separate SKU</small>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/inventory">
-              <span className="admin-workflow__number">4</span>
-              <span>
-                <strong>Stock by size</strong>
-                <small>Add or remove complete sets</small>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="#product-images">
-              <span className="admin-workflow__number">5</span>
-              <span>
-                <strong>Product photos</strong>
-                <small>Upload real product images</small>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="#product-actions">
-              <span className="admin-workflow__number">6</span>
-              <span>
-                <strong>Preview and publish</strong>
-                <small>Publishing makes it public</small>
-              </span>
-            </a>
-          </li>
-        </ol>
-      </section>
-
       <div className="admin-product-toolbar">
         <div className="admin-product-status" id="product-actions">
           <div>
             <p className="admin-eyebrow">Product status</p>
             <StatusBadge>{product.status}</StatusBadge>
           </div>
-          <p>
-            Only published products appear in the storefront. Save section changes before
-            publishing.
-          </p>
+          <p>Only published products appear in the storefront.</p>
         </div>
         <div className="admin-inline-actions">
           {product.status !== "published" ? (
             <form action={publishProduct}>
               <input name="product_id" type="hidden" value={id} />
-              <button className="admin-button admin-button--primary" type="submit">
-                Publish product
-              </button>
+              {publishBlockers.length > 0 ? (
+                <button
+                  aria-describedby="product-publish-checklist"
+                  className="admin-button admin-button--primary"
+                  disabled
+                  type="button"
+                >
+                  Review and publish
+                </button>
+              ) : (
+                <ConfirmButton
+                  className="admin-button admin-button--primary"
+                  formAction={publishProduct}
+                  message="Publish this product? Shoppers will be able to see eligible product details and images."
+                >
+                  Review and publish
+                </ConfirmButton>
+              )}
             </form>
           ) : null}
           {product.status !== "archived" ? (
@@ -241,308 +296,490 @@ export default async function AdminProductEditorPage({
             </form>
           ) : null}
           <Link className="admin-button admin-button--quiet" href="/admin/products">
+            <ArrowLeft aria-hidden="true" size={16} />
             Back to products
           </Link>
         </div>
       </div>
-
-      <section
-        aria-labelledby="product-details-heading"
-        className="admin-panel"
-        id="product-details"
-      >
-        <div className="admin-section-heading">
-          <div>
-            <p className="admin-eyebrow">Catalogue copy</p>
-            <h2 id="product-details-heading">Product details</h2>
-          </div>
+      {product.status !== "published" && publishBlockers.length > 0 ? (
+        <div className="admin-alert" id="product-publish-checklist" role="status">
+          <strong>Complete these items before publishing</strong>
+          <ul>
+            {publishBlockers.map((blocker) => (
+              <li key={blocker}>{blocker}</li>
+            ))}
+          </ul>
         </div>
-        <form action={updateProduct} className="admin-form">
-          <input name="product_id" type="hidden" value={id} />
-          <div className="admin-form__row">
+      ) : null}
+
+      <AdminProductSectionTabs
+        initialActiveId={initialActiveSection}
+        key={initialActiveSection}
+        productId={id}
+        sections={PRODUCT_EDITOR_SECTIONS}
+      >
+        <section
+          aria-labelledby="product-details-heading"
+          className="admin-panel"
+          id="product-details"
+        >
+          <AdminSectionHeading
+            eyebrow="Catalogue copy"
+            id="product-details-heading"
+            title="Product details"
+          />
+          <AdminPersistedForm action={updateProductAndContinue} className="admin-form">
+            <input name="product_id" type="hidden" value={id} />
+            <div className="admin-form__row">
+              <label className="admin-field">
+                <AdminFieldLabel icon={Package}>Product name</AdminFieldLabel>
+                <input
+                  defaultValue={product.title}
+                  maxLength={160}
+                  minLength={1}
+                  name="title"
+                  pattern=".*\S.*"
+                  required
+                  title="Enter a product name that includes at least one letter or number."
+                />
+                <small>Include the colour in the name. Each colour is a separate product.</small>
+              </label>
+              <label className="admin-field">
+                <AdminFieldLabel icon={Link2}>Slug</AdminFieldLabel>
+                <input
+                  defaultValue={product.slug}
+                  maxLength={100}
+                  minLength={1}
+                  name="slug"
+                  pattern=".*\S.*"
+                  required
+                  title="Enter a URL slug or leave the generated slug unchanged."
+                />
+              </label>
+            </div>
             <label className="admin-field">
-              <span>Product name</span>
-              <input defaultValue={product.title} maxLength={160} name="title" required />
-              <small>Include the colour in the name. Each colour is a separate product.</small>
-            </label>
-            <label className="admin-field">
-              <span>Slug</span>
-              <input defaultValue={product.slug} maxLength={100} name="slug" required />
-            </label>
-          </div>
-          <label className="admin-field">
-            <span>Description</span>
-            <textarea
-              defaultValue={product.description}
-              maxLength={8_000}
-              name="description"
-              rows={5}
-            />
-          </label>
-          <label className="admin-field">
-            <span>Material</span>
-            <input defaultValue={product.material} maxLength={160} name="material" />
-          </label>
-          <label className="admin-field">
-            <span>Care instructions</span>
-            <textarea
-              defaultValue={product.care_instructions}
-              maxLength={2_000}
-              name="care_instructions"
-              rows={4}
-            />
-          </label>
-          <div className="admin-form__row">
-            <label className="admin-field">
-              <span>Bangles in each set</span>
-              <input
-                defaultValue={product.set_count}
-                max="32"
-                min="2"
-                name="set_count"
-                required
-                type="number"
+              <AdminFieldLabel icon={FileText}>Description</AdminFieldLabel>
+              <textarea
+                defaultValue={product.description}
+                maxLength={8_000}
+                name="description"
+                rows={5}
               />
             </label>
             <label className="admin-field">
-              <span>Display order</span>
-              <input defaultValue={product.sort_order} name="sort_order" type="number" />
+              <AdminFieldLabel icon={Gem}>Material</AdminFieldLabel>
+              <input defaultValue={product.material} maxLength={160} name="material" />
             </label>
-          </div>
-          <label className="admin-field">
-            <span>Delivery fee per order (LKR)</span>
-            <input
-              defaultValue={
-                product.delivery_fee_minor === null
-                  ? ""
-                  : formatMinorInput(product.delivery_fee_minor)
-              }
-              inputMode="decimal"
-              min="0"
-              name="delivery_fee_lkr"
-              placeholder="Enter 0 for free delivery"
-              step="0.01"
-              type="number"
-            />
-            <small>
-              {product.delivery_fee_minor === null
-                ? "Required before publishing."
-                : "The highest fee in a cart is charged once."}
-            </small>
-          </label>
-          <label className="admin-checkbox">
-            <input defaultChecked={product.cod_enabled} name="cod_enabled" type="checkbox" />
-            <span>
-              Allow cash on delivery for this product
-              <small>Cash on delivery also needs to be enabled in Commerce settings.</small>
-            </span>
-          </label>
-          <button className="admin-button admin-button--secondary" type="submit">
-            Save product details
-          </button>
-        </form>
-      </section>
+            <label className="admin-field">
+              <AdminFieldLabel icon={Sparkles}>Care instructions</AdminFieldLabel>
+              <textarea
+                data-require-trimmed={product.status === "published" ? "true" : undefined}
+                defaultValue={product.care_instructions}
+                maxLength={2_000}
+                name="care_instructions"
+                title={
+                  product.status === "published"
+                    ? "Enter at least one care instruction."
+                    : undefined
+                }
+                required={product.status === "published"}
+                rows={4}
+              />
+            </label>
+            <div className="admin-form__row">
+              <label className="admin-field">
+                <AdminFieldLabel icon={Layers}>Bangles in each set</AdminFieldLabel>
+                <input
+                  defaultValue={product.set_count}
+                  max="32"
+                  min="2"
+                  name="set_count"
+                  required
+                  step="1"
+                  type="number"
+                />
+              </label>
+              <label className="admin-field">
+                <AdminFieldLabel icon={ArrowUpDown}>Display order</AdminFieldLabel>
+                <input
+                  defaultValue={productDisplayPosition}
+                  max={maximumProductPosition}
+                  min="0"
+                  name="sort_order"
+                  required
+                  step="1"
+                  type="number"
+                />
+                <small>
+                  Choose a position from 0 to {maximumProductPosition}. Other products shift to keep
+                  the order unique.
+                </small>
+              </label>
+            </div>
+            <label className="admin-field">
+              <AdminFieldLabel icon={Truck}>Delivery fee per order (LKR)</AdminFieldLabel>
+              <input
+                defaultValue={
+                  product.delivery_fee_minor === null
+                    ? ""
+                    : formatMinorInput(product.delivery_fee_minor)
+                }
+                inputMode="decimal"
+                max="21474836.47"
+                min="0"
+                name="delivery_fee_lkr"
+                placeholder="Enter 0 for free delivery"
+                required={product.status === "published"}
+                step="0.01"
+                type="number"
+              />
+              <small>
+                {product.delivery_fee_minor === null
+                  ? "Required before publishing."
+                  : "The highest fee in a cart is charged once."}
+              </small>
+            </label>
+            <label className="admin-checkbox">
+              <input defaultChecked={product.cod_enabled} name="cod_enabled" type="checkbox" />
+              <span>
+                Allow cash on delivery for this product
+                <small>Cash on delivery also needs to be enabled in Commerce settings.</small>
+              </span>
+            </label>
+            <label className="admin-checkbox admin-checkbox--wide" id="product-reviews">
+              <input
+                defaultChecked={product.reviews_enabled}
+                disabled={reviewSettingColumnMissing}
+                name="reviews_enabled"
+                type="checkbox"
+              />
+              <span>
+                Allow verified customers to review this product
+                <small>
+                  {reviewSettingColumnMissing
+                    ? "Review settings are available after the current UAT database update."
+                    : "Reviews can be left after delivery and appear once approved."}
+                </small>
+              </span>
+            </label>
+            <AdminFormNavigation />
+          </AdminPersistedForm>
+        </section>
 
-      <section
-        aria-labelledby="product-collections-heading"
-        className="admin-panel"
-        id="product-collections"
-      >
-        <div className="admin-section-heading">
-          <div>
-            <p className="admin-eyebrow">Discovery</p>
-            <h2 id="product-collections-heading">Collections</h2>
-          </div>
-        </div>
-        {collections.length ? (
-          <form action={setProductCollections} className="admin-form">
-            <input name="product_id" type="hidden" value={id} />
-            <div className="admin-checkbox-list">
-              {collections.map((collection) => (
-                <label className="admin-checkbox" key={collection.id}>
-                  <input
-                    defaultChecked={selectedCollectionIds.has(collection.id)}
-                    name="collection_ids"
-                    type="checkbox"
-                    value={collection.id}
-                  />
-                  <span>
-                    {collection.name}
-                    <small>{collection.status}</small>
-                  </span>
-                </label>
+        <section
+          aria-labelledby="product-collections-heading"
+          className="admin-panel"
+          id="product-collections"
+        >
+          <AdminSectionHeading
+            eyebrow="Discovery"
+            id="product-collections-heading"
+            title="Collections"
+          />
+          {collectionsResult.error ? null : collections.length ? (
+            <div className="admin-section-actions">
+              <p className="admin-muted">
+                {selectedCollectionIds.size
+                  ? `${selectedCollectionIds.size} collection${selectedCollectionIds.size === 1 ? "" : "s"} selected`
+                  : "This product is not assigned to a collection."}
+              </p>
+              <AdminPersistedForm
+                draftKey="collections"
+                action={setProductCollectionsAndContinue}
+                className="admin-form"
+              >
+                <input name="product_id" type="hidden" value={id} />
+                <div className="admin-checkbox-list">
+                  {collections.map((collection) => (
+                    <label className="admin-checkbox" key={collection.id}>
+                      <input
+                        defaultChecked={selectedCollectionIds.has(collection.id)}
+                        name="collection_ids"
+                        type="checkbox"
+                        value={collection.id}
+                      />
+                      <span>
+                        {collection.name}
+                        <small>{collection.status}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <AdminFormNavigation />
+              </AdminPersistedForm>
+            </div>
+          ) : (
+            <>
+              <p className="admin-muted">Create a collection before assigning this product.</p>
+              <AdminFormNavigation submit={false} />
+            </>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="product-variants-heading"
+          className="admin-panel"
+          id="product-variants"
+        >
+          <AdminSectionHeading
+            action={
+              <Link
+                className="admin-text-link"
+                href={`/admin/inventory?return_product_id=${encodeURIComponent(id)}`}
+              >
+                Open inventory
+              </Link>
+            }
+            eyebrow="Sellable SKUs"
+            id="product-variants-heading"
+            title="Sizes and prices"
+          />
+          <p className="admin-muted">
+            Each size is one SKU for this named product. Stock and price are for complete sets. New
+            sizes start with zero stock; adjust quantities from Inventory with a reason.
+          </p>
+          {variants.length ? (
+            <div className="admin-variant-list">
+              {variants.map((variant) => (
+                <article className="admin-variant-card" key={variant.id}>
+                  <div className="admin-variant-card__heading">
+                    <div>
+                      <strong>{variant.sku}</strong>
+                      <span>
+                        {variant.is_active ? "Active" : "Inactive"} · On hand{" "}
+                        {variant.stock_on_hand} · Reserved {variant.reserved_quantity} · Available{" "}
+                        {variant.stock_on_hand - variant.reserved_quantity}
+                      </span>
+                    </div>
+                    <Link
+                      className="admin-text-link"
+                      href={`/admin/inventory?q=${encodeURIComponent(variant.sku)}&return_product_id=${encodeURIComponent(id)}`}
+                    >
+                      Manage this size&apos;s stock
+                    </Link>
+                  </div>
+                  <AdminDialog
+                    description="Update the SKU, size, set price and storefront availability. Stock changes stay in Inventory."
+                    title={`Edit ${variant.sku}`}
+                    triggerLabel="Edit size and price"
+                  >
+                    <form action={saveProductVariant} className="admin-form">
+                      <input name="product_id" type="hidden" value={id} />
+                      <input name="variant_id" type="hidden" value={variant.id} />
+                      <VariantFields variant={variant} />
+                      <AdminSubmitButton formAction={saveProductVariant}>
+                        Save size and price
+                      </AdminSubmitButton>
+                    </form>
+                  </AdminDialog>
+                </article>
               ))}
             </div>
-            <button className="admin-button admin-button--secondary" type="submit">
-              Save collection assignments
-            </button>
-          </form>
-        ) : (
-          <p className="admin-muted">Create a collection before assigning this product.</p>
-        )}
-      </section>
+          ) : variantsResult.error ? null : (
+            <p className="admin-muted">
+              No variants yet. Add at least one active variant before publishing.
+            </p>
+          )}
+          <AdminDialog
+            description="A new size starts with zero stock. Add complete sets later from Inventory."
+            title="Add a size"
+            triggerLabel="Add size"
+            triggerClassName="admin-button admin-button--primary"
+          >
+            <form action={saveProductVariant} className="admin-form">
+              <input name="product_id" type="hidden" value={id} />
+              <input name="variant_id" type="hidden" value="" />
+              <VariantFields />
+              <AdminSubmitButton formAction={saveProductVariant}>
+                Add size and price
+              </AdminSubmitButton>
+            </form>
+          </AdminDialog>
+        </section>
 
-      <section
-        aria-labelledby="product-variants-heading"
-        className="admin-panel"
-        id="product-variants"
-      >
-        <div className="admin-section-heading">
-          <div>
-            <p className="admin-eyebrow">Sellable SKUs</p>
-            <h2 id="product-variants-heading">Sizes and prices</h2>
-          </div>
-          <Link className="admin-text-link" href="/admin/inventory">
-            Open inventory
-          </Link>
-        </div>
-        <p className="admin-muted">
-          Each size is one SKU for this named product. Stock and price are for complete sets. New
-          sizes start with zero stock; adjust quantities from Inventory with a reason.
-        </p>
-        {variants.length ? (
-          <div className="admin-variant-list">
-            {variants.map((variant) => (
-              <form action={saveProductVariant} className="admin-variant-card" key={variant.id}>
-                <input name="product_id" type="hidden" value={id} />
-                <input name="variant_id" type="hidden" value={variant.id} />
-                <div className="admin-variant-card__heading">
-                  <div>
-                    <strong>{variant.sku}</strong>
-                    <span>
-                      {variant.is_active ? "Active" : "Inactive"} · On hand {variant.stock_on_hand}{" "}
-                      · Reserved {variant.reserved_quantity} · Available{" "}
-                      {variant.stock_on_hand - variant.reserved_quantity}
-                    </span>
-                  </div>
-                  <Link
-                    className="admin-text-link"
-                    href={`/admin/inventory?q=${encodeURIComponent(variant.sku)}`}
-                  >
-                    Manage this size&apos;s stock
-                  </Link>
-                </div>
-                <VariantFields variant={variant} />
-                <button className="admin-button admin-button--secondary" type="submit">
-                  Save size and price
-                </button>
-              </form>
-            ))}
-          </div>
-        ) : (
-          <p className="admin-muted">
-            No variants yet. Add at least one active variant before publishing.
-          </p>
-        )}
-        <form action={saveProductVariant} className="admin-variant-card admin-variant-card--new">
-          <input name="product_id" type="hidden" value={id} />
-          <input name="variant_id" type="hidden" value="" />
-          <h3>Add a variant</h3>
-          <VariantFields />
-          <button className="admin-button admin-button--primary" type="submit">
-            Add size and price
-          </button>
-        </form>
-      </section>
-
-      <section aria-labelledby="product-images-heading" className="admin-panel" id="product-images">
-        <div className="admin-section-heading">
-          <div>
-            <p className="admin-eyebrow">Private media</p>
-            <h2 id="product-images-heading">Product images</h2>
-          </div>
-        </div>
-        <p className="admin-muted">
-          Add up to 20 angle photos. JPEG, PNG, WebP or AVIF, up to 5 MiB each. New uploads stay
-          private until you publish the image or product.
-        </p>
-        <form
-          action={uploadProductImage}
-          className="admin-form admin-upload-form"
-          encType="multipart/form-data"
+        <section
+          aria-labelledby="product-images-heading"
+          className="admin-panel"
+          id="product-images"
         >
-          <input name="product_id" type="hidden" value={id} />
-          <label className="admin-field">
-            <span>Choose image</span>
-            <input
-              accept="image/jpeg,image/png,image/webp,image/avif"
-              name="file"
-              required
-              type="file"
-            />
-          </label>
-          <label className="admin-field">
-            <span>Alternative text</span>
-            <input maxLength={250} name="alt_text" required />
-          </label>
-          <label className="admin-field">
-            <span>Photo order</span>
-            <input defaultValue="0" name="sort_order" type="number" />
-          </label>
-          <button className="admin-button admin-button--secondary" type="submit">
-            Upload product image
-          </button>
-        </form>
-        {media.length ? (
-          <ul className="admin-media-grid">
-            {media.map((item) => (
-              <li className="admin-media-card" key={item.id}>
-                {item.signedUrl ? (
-                  <Image
-                    alt={item.alt_text}
-                    height={300}
-                    src={item.signedUrl}
-                    unoptimized
-                    width={240}
-                  />
-                ) : (
-                  <div className="admin-media-card__missing">Private image unavailable</div>
-                )}
-                <form action={updateProductImage} className="admin-form">
-                  <input name="product_id" type="hidden" value={id} />
-                  <input name="media_id" type="hidden" value={item.id} />
-                  <label className="admin-field">
-                    <span>Alternative text</span>
-                    <input defaultValue={item.alt_text} maxLength={250} name="alt_text" required />
-                  </label>
-                  <label className="admin-field">
-                    <span>Photo order</span>
-                    <input defaultValue={item.sort_order} name="sort_order" type="number" />
-                  </label>
-                  <button className="admin-button admin-button--secondary" type="submit">
-                    Save photo details
-                  </button>
-                </form>
-                <StatusBadge>{item.status}</StatusBadge>
-                {product.status === "published" && item.status === "draft" ? (
-                  <form action={publishProductImage}>
-                    <input name="product_id" type="hidden" value={id} />
-                    <input name="media_id" type="hidden" value={item.id} />
-                    <button className="admin-button admin-button--secondary" type="submit">
-                      Publish image to gallery
-                    </button>
-                  </form>
-                ) : null}
-                {item.status !== "archived" ? (
-                  <form action={archiveProductImage}>
-                    <input name="product_id" type="hidden" value={id} />
-                    <input name="media_id" type="hidden" value={item.id} />
-                    <ConfirmButton
-                      className="admin-button admin-button--quiet"
-                      formAction={archiveProductImage}
-                      message="Archive this image? It will stop being available to the public."
+          <AdminSectionHeading
+            eyebrow="Private media"
+            id="product-images-heading"
+            title="Product images"
+          />
+          <p className="admin-muted">
+            Add up to 20 angle photos. JPEG, PNG, WebP or AVIF, up to 5 MiB each. New uploads stay
+            private until you publish the image or product.
+          </p>
+          <AdminDialog
+            description="The file stays private until the product and image are approved for the storefront."
+            title="Add product photo"
+            triggerLabel="Add photo"
+          >
+            <form action={uploadProductImage} className="admin-form">
+              <input name="product_id" type="hidden" value={id} />
+              <ImageUploadPreview />
+              <label className="admin-field">
+                <AdminFieldLabel icon={ImageIcon}>Alternative text</AdminFieldLabel>
+                <input
+                  data-require-trimmed="true"
+                  maxLength={250}
+                  minLength={1}
+                  name="alt_text"
+                  pattern=".*\S.*"
+                  required
+                  title="Enter a short description that includes a visible detail."
+                />
+                <small>Describe the visible product, colour and angle.</small>
+              </label>
+              <label className="admin-field">
+                <AdminFieldLabel icon={ArrowUpDown}>Photo order</AdminFieldLabel>
+                <input
+                  defaultValue="0"
+                  max="2147483647"
+                  min="-2147483648"
+                  name="sort_order"
+                  step="1"
+                  type="number"
+                />
+              </label>
+              <AdminSubmitButton
+                icon="upload"
+                formAction={uploadProductImage}
+                pendingLabel="Uploading…"
+              >
+                Upload photo
+              </AdminSubmitButton>
+            </form>
+          </AdminDialog>
+          {media.length ? (
+            <ul className="admin-media-grid">
+              {media.map((item) => {
+                const isPublished = item.status === "published";
+                const isLastPublishedImage =
+                  product.status === "published" && isPublished && publishedImageCount <= 1;
+                return (
+                  <li className="admin-media-card" key={item.id}>
+                    {item.signedUrl ? (
+                      <Image
+                        alt={item.alt_text}
+                        height={300}
+                        src={item.signedUrl}
+                        unoptimized
+                        width={240}
+                      />
+                    ) : (
+                      <div className="admin-media-card__missing">Private image unavailable</div>
+                    )}
+                    <AdminDialog
+                      description="Update how the image is described and ordered in the product gallery."
+                      title="Edit photo details"
+                      triggerLabel="Edit photo"
                     >
-                      Archive image
-                    </ConfirmButton>
-                  </form>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="admin-muted">No images uploaded.</p>
-        )}
-      </section>
+                      <form action={updateProductImage} className="admin-form">
+                        <input name="product_id" type="hidden" value={id} />
+                        <input name="media_id" type="hidden" value={item.id} />
+                        <label className="admin-field">
+                          <AdminFieldLabel icon={ImageIcon}>Alternative text</AdminFieldLabel>
+                          <input
+                            data-require-trimmed="true"
+                            defaultValue={item.alt_text}
+                            maxLength={250}
+                            minLength={1}
+                            name="alt_text"
+                            pattern=".*\S.*"
+                            required
+                            title="Enter a short description that includes a visible detail."
+                          />
+                        </label>
+                        <label className="admin-field">
+                          <AdminFieldLabel icon={ArrowUpDown}>Photo order</AdminFieldLabel>
+                          <input
+                            defaultValue={item.sort_order}
+                            max="2147483647"
+                            min="-2147483648"
+                            name="sort_order"
+                            step="1"
+                            type="number"
+                          />
+                        </label>
+                        <AdminSubmitButton formAction={updateProductImage}>
+                          Save photo details
+                        </AdminSubmitButton>
+                      </form>
+                    </AdminDialog>
+                    <StatusBadge>{item.status}</StatusBadge>
+                    {item.status !== "archived" ? (
+                      <form action={isPublished ? unpublishProductImage : publishProductImage}>
+                        <input name="product_id" type="hidden" value={id} />
+                        <input name="media_id" type="hidden" value={item.id} />
+                        <ConfirmButton
+                          className={`admin-product-status-switch${isPublished ? " admin-product-status-switch--published" : ""}`}
+                          formAction={isPublished ? unpublishProductImage : publishProductImage}
+                          message={
+                            isPublished
+                              ? `Move “${item.alt_text}” back to drafts? It will no longer appear in the public gallery.`
+                              : `Publish “${item.alt_text}” for this product? Draft products stay hidden until the product itself is published.`
+                          }
+                          submitClassName="admin-button admin-button--primary"
+                          submitLabel={isPublished ? "Move photo to drafts" : "Publish photo"}
+                          triggerAriaChecked={isPublished}
+                          triggerAriaLabel={`${isPublished ? "Move" : "Publish"} photo: ${item.alt_text}`}
+                          triggerDisabled={isLastPublishedImage}
+                          triggerRole="switch"
+                          triggerTitle={
+                            isLastPublishedImage
+                              ? "Publish another photo before moving this one to drafts"
+                              : isPublished
+                                ? "Move this photo to drafts"
+                                : "Publish this photo"
+                          }
+                        >
+                          <span aria-hidden="true" className="admin-product-status-switch__track">
+                            <span className="admin-product-status-switch__thumb" />
+                          </span>
+                        </ConfirmButton>
+                        {isLastPublishedImage ? (
+                          <small className="admin-muted">
+                            Publish another photo before switching this one off.
+                          </small>
+                        ) : null}
+                      </form>
+                    ) : null}
+                    <form action={deleteProductImage}>
+                      <input name="product_id" type="hidden" value={id} />
+                      <input name="media_id" type="hidden" value={item.id} />
+                      <ConfirmButton
+                        className="admin-button admin-button--quiet"
+                        formAction={deleteProductImage}
+                        message={`Permanently delete “${item.alt_text}”? This removes the image and its stored file.`}
+                        submitLabel="Delete image"
+                        triggerAriaLabel={`Delete image: ${item.alt_text}`}
+                        triggerDisabled={isLastPublishedImage}
+                        triggerTitle={
+                          isLastPublishedImage
+                            ? "Publish another photo before deleting this one"
+                            : "Delete this photo permanently"
+                        }
+                      >
+                        <Trash2 aria-hidden="true" size={16} />
+                        Delete image
+                      </ConfirmButton>
+                    </form>
+                    {isLastPublishedImage ? (
+                      <small className="admin-muted">
+                        Publish another photo before deleting this one.
+                      </small>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : mediaResult.error ? null : (
+            <p className="admin-muted">No images uploaded.</p>
+          )}
+        </section>
+      </AdminProductSectionTabs>
     </>
   );
 }
@@ -562,18 +799,29 @@ function VariantFields({
   return (
     <div className="admin-form__row admin-form__row--variant">
       <label className="admin-field">
-        <span>SKU</span>
-        <input defaultValue={variant?.sku} maxLength={64} name="sku" required />
+        <AdminFieldLabel icon={Barcode}>SKU</AdminFieldLabel>
+        <input
+          defaultValue={variant?.sku}
+          maxLength={64}
+          name="sku"
+          pattern="[A-Za-z0-9][A-Za-z0-9-]{0,63}"
+          required
+        />
       </label>
       <label className="admin-field">
-        <span>Size code</span>
-        <input defaultValue={variant?.size_code ?? ""} maxLength={16} name="size_code" />
+        <AdminFieldLabel icon={Layers}>Size code</AdminFieldLabel>
+        <input
+          defaultValue={variant?.size_code ?? ""}
+          maxLength={16}
+          name="size_code"
+          pattern="[\p{L}\p{N}-]+"
+        />
       </label>
       <label className="admin-field">
-        <span>Inner diameter (mm)</span>
+        <AdminFieldLabel icon={Ruler}>Inner diameter (mm)</AdminFieldLabel>
         <input
           defaultValue={variant?.inner_diameter_mm ?? ""}
-          max="999"
+          max="999.99"
           min="0.01"
           name="inner_diameter_mm"
           step="0.01"
@@ -581,26 +829,34 @@ function VariantFields({
         />
       </label>
       <label className="admin-field">
-        <span>Price (LKR)</span>
+        <AdminFieldLabel icon={CircleDollarSign}>Price (LKR)</AdminFieldLabel>
         <input
           defaultValue={variant ? formatMinorInput(variant.price_minor) : ""}
           inputMode="decimal"
+          max="21474836.47"
+          min="0.01"
           name="price_lkr"
           required
+          step="0.01"
+          type="number"
         />
       </label>
       <label className="admin-field">
-        <span>Compare at (LKR)</span>
+        <AdminFieldLabel icon={BadgePercent}>Compare at (LKR)</AdminFieldLabel>
         <input
           defaultValue={
             variant?.compare_at_price_minor ? formatMinorInput(variant.compare_at_price_minor) : ""
           }
           inputMode="decimal"
+          max="21474836.47"
+          min="0.01"
           name="compare_at_price_lkr"
+          step="0.01"
+          type="number"
         />
       </label>
       <label className="admin-field">
-        <span>Availability</span>
+        <AdminFieldLabel icon={Package}>Availability</AdminFieldLabel>
         <select
           defaultValue={variant?.is_active === false ? "inactive" : "active"}
           name="is_active"

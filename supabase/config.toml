@@ -1,5 +1,14 @@
 project_id = "lakh-ki-chudhiya"
 
+[auth]
+minimum_password_length = 12
+enable_manual_linking = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+secure_password_change = true
+
 [storage.buckets.product-media]
 public = false
 file_size_limit = "5MiB"
