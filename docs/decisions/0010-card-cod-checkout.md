@@ -1,0 +1,17 @@
+# ADR 0010: Card/COD checkout and guarded hosted payments
+
+Date: 2026-12-03. Status: implemented locally; database and provider acceptance pending.
+
+The owner requested a fresh branch from latest dev, card and cash on delivery, removal of the seller payment option, protected admin settings, error handling and no API keys. This explicitly changes the initial WhatsApp-only launch scope. Existing manual orders remain immutable historical records; migrations are never rewritten.
+
+Use PayHere's hosted Checkout API as the concrete Sri Lankan/LKR payment boundary. No SDK or new dependency is added. Card data is entered only on PayHere; neither full nor masked card fields are saved or logged by this integration. Payment signing uses server-only Node crypto per the provider's specified MD5 protocol, with constant-time signature comparison. This MD5 is mandated by the provider protocol, not a password-hashing choice.
+
+Preserve reservation at staff confirmation. Card orders are first saved unpaid and await confirmation. Confirmed/processing/packed card orders may initiate payment; unpaid cards cannot dispatch. This avoids charging against unreserved stock and does not silently change the stock lifecycle. COD is independent of WhatsApp and retains per-product eligibility, with an optional exact-total cap.
+
+Owner settings are persisted through an owner-checked, optimistic-concurrency RPC with the existing audit trigger. UI switches cannot bypass deployment configuration/verification. No secrets are accepted by admin forms. Card attempts have RLS and a staff read policy; anonymous/customer writes and direct payment RPC execution are denied. The two backend payment RPCs require service_role, invoked only by server-only payment code with a dedicated environment secret variable. This credential is elevated and can access more than payment RPCs: restrict custody, do not reuse it in shopper reads, and rotate after any exposure. The app does not currently contain this credential.
+
+Callback effects are transactional, with consistent order-then-attempt locking, exact amount/currency/merchant/environment checks, provider-ID conflict detection, replay no-ops and protection against stale failure/pending downgrades. A late conflicting success or chargeback enters review and blocks another charge/dispatch; it does not invent a refund. Pending attempts cannot be relaunched, cancelled or repriced automatically. Owners can close an attempt older than 30 minutes only after attesting provider-confirmed nonpayment and recording a reason; this is manual reconciliation, not automated provider verification. Successful card payment can only come from the signed callback path.
+
+The external provider transaction cannot be made atomic with Postgres or guaranteed exactly once by local idempotency. Start requests are serialized and pending attempts block another start; the hosted form also blocks immediate duplicate submissions. Browser-return status is never trusted. Provider sandbox tests and actual callback retries/concurrency remain activation gates. Refunds are performed in the provider portal, then recorded through the existing owner-only refund workflow; no refund API success is simulated.
+
+Official protocol reference reviewed on 2026-12-03: [PayHere Checkout API](https://support.payhere.lk/api-%26-mobile-sdk/checkout-api). See [PAYMENTS.md](../PAYMENTS.md) for configuration and acceptance.

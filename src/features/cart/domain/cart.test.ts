@@ -5,12 +5,28 @@ import {
   mergeCartItems,
   normalizeCartItems,
   replaceCartItem,
+  removeSubmittedCartItems,
 } from "./cart";
 
 const variantA = "11111111-1111-4111-8111-111111111111";
 const variantB = "22222222-2222-4222-8222-222222222222";
 
 describe("cart domain", () => {
+  it("clears only unchanged submitted lines after an order save", () => {
+    const submitted = [{ variantId: variantA, quantity: 2 }];
+    expect(
+      removeSubmittedCartItems(
+        [
+          { variantId: variantA, quantity: 2 },
+          { variantId: variantB, quantity: 1 },
+        ],
+        submitted,
+      ),
+    ).toEqual([{ variantId: variantB, quantity: 1 }]);
+    expect(removeSubmittedCartItems([{ variantId: variantA, quantity: 3 }], submitted)).toEqual([
+      { variantId: variantA, quantity: 3 },
+    ]);
+  });
   it("drops malformed, unsafe, and out-of-range local items", () => {
     expect(
       normalizeCartItems([

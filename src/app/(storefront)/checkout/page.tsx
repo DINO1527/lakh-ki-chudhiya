@@ -45,7 +45,7 @@ export default async function CheckoutPage() {
   return (
     <main className="page-shell checkout-page" id="main-content">
       <CommerceToolbar title="Checkout" backHref="/cart" backLabel="Back to bag" />
-      <p className="eyebrow">WhatsApp-assisted order</p>
+      <p className="eyebrow">Secure checkout</p>
       <h1 className="page-heading">Checkout</h1>
       <p className="page-intro">
         Review the current offer, delivery fee and payment choices. Stock is reserved only when
