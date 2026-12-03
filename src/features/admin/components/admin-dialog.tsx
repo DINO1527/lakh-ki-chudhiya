@@ -1,7 +1,17 @@
 "use client";
 
 import { useId, useRef, type ReactNode } from "react";
-import { Pencil, Plus, X } from "lucide-react";
+import {
+  ArrowUpDown,
+  Check,
+  PackageCheck,
+  ReceiptText,
+  Truck,
+  Wallet,
+  Pencil,
+  Plus,
+  X,
+} from "lucide-react";
 import { AdminToastOutlet } from "./admin-toast-provider";
 
 export function AdminDialog({
@@ -23,6 +33,19 @@ export function AdminDialog({
 }>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const ActionIcon = triggerLabel.startsWith("Adjust")
+    ? ArrowUpDown
+    : triggerLabel.includes("elivery") || triggerLabel === "Dispatch"
+      ? Truck
+      : triggerLabel.includes("payment")
+        ? Wallet
+        : triggerLabel.includes("Refund")
+          ? ReceiptText
+          : triggerLabel.startsWith("Inspect")
+            ? PackageCheck
+            : triggerLabel.startsWith("Confirm")
+              ? Check
+              : null;
 
   return (
     <>
@@ -32,7 +55,9 @@ export function AdminDialog({
         onClick={() => dialogRef.current?.showModal()}
         type="button"
       >
-        {triggerLabel.startsWith("Edit") ? (
+        {ActionIcon ? (
+          <ActionIcon aria-hidden="true" size={16} />
+        ) : triggerLabel.startsWith("Edit") ? (
           <Pencil aria-hidden="true" className="admin-button__icon" size={16} strokeWidth={1.8} />
         ) : triggerLabel.startsWith("Add") ? (
           <Plus aria-hidden="true" size={16} />

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownUp, ClipboardList } from "lucide-react";
+
 import {
   AdminNotice,
   AdminPageHeader,
@@ -10,11 +10,10 @@ import {
 import { AdminDialog } from "@/features/admin/components/admin-dialog";
 import { AdminPagination } from "@/features/admin/components/admin-pagination";
 import { AdminSearchForm } from "@/features/admin/components/admin-search-form";
-import { ConfirmButton } from "@/features/admin/components/confirm-button";
-import { adjustInventory } from "@/features/admin/server/inventory-actions";
+import { AdminStockAdjustment } from "@/features/admin/components/admin-stock-adjustment";
+
 import { requireStaff } from "@/features/admin/server/access";
 import { logAdminQueryFailure } from "@/features/admin/server/action-logger";
-import { AdminFieldLabel } from "@/features/admin/components/admin-field-label";
 
 const PAGE_SIZE = 25;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -156,8 +155,7 @@ export default async function AdminInventoryPage({
         <AdminNotice tone="error">Some inventory data could not be loaded.</AdminNotice>
       ) : null}
       <AdminNotice>
-        Available = on hand − reserved. Confirmed orders reserve sets; dispatch consumes them, and
-        pre-dispatch cancellation releases them. Adjustments cannot go below reserved stock.
+        Confirm → reserve · Dispatch → deduct · Cancel → release · Sellable return → restock.
       </AdminNotice>
 
       <section aria-labelledby="inventory-list-heading" className="admin-panel">
@@ -226,65 +224,24 @@ export default async function AdminInventoryPage({
                       <td data-label="Reserved">{variant.reserved_quantity}</td>
                       <td data-label="Available">
                         <StatusBadge>
-                          {variant.is_available
-                            ? String(variant.stock_on_hand - variant.reserved_quantity)
-                            : "Unavailable"}
+                          {variant.stock_on_hand - variant.reserved_quantity}
                         </StatusBadge>
                       </td>
                       <td data-label="Actions">
                         <AdminDialog
-                          description="Adjust complete sets by a positive or negative amount. The reason is added to the stock audit trail."
+                          description="Add or remove complete sets. Every change is recorded."
                           title={`Adjust ${variant.sku}`}
                           triggerAriaLabel={`Adjust stock for ${variant.sku}`}
-                          triggerLabel="Adjust stock"
+                          triggerLabel="Adjust"
                           triggerClassName="admin-button admin-button--secondary admin-button--compact"
                         >
-                          <form action={adjustInventory} className="admin-form">
-                            <input name="variant_id" type="hidden" value={variant.id} />
-                            {returnProductId === variant.product_id ? (
-                              <input
-                                name="return_product_id"
-                                type="hidden"
-                                value={returnProductId}
-                              />
-                            ) : null}
-                            <input name="return_sku" type="hidden" value={variant.sku} />
-                            <label className="admin-field">
-                              <AdminFieldLabel icon={ArrowDownUp}>Quantity change</AdminFieldLabel>
-                              <input
-                                aria-describedby={`quantity-help-${variant.id}`}
-                                inputMode="numeric"
-                                max="2147483647"
-                                min="-2147483648"
-                                name="quantity_delta"
-                                placeholder="e.g. 5"
-                                required
-                                step="1"
-                                type="number"
-                              />
-                              <small id={`quantity-help-${variant.id}`}>
-                                Use a minus sign to remove sets. Changes below reserved stock are
-                                rejected.
-                              </small>
-                            </label>
-                            <label className="admin-field">
-                              <AdminFieldLabel icon={ClipboardList}>Reason</AdminFieldLabel>
-                              <input
-                                maxLength={500}
-                                minLength={1}
-                                name="reason"
-                                placeholder="Stock count or delivery received"
-                                required
-                              />
-                            </label>
-                            <ConfirmButton
-                              className="admin-button admin-button--primary"
-                              formAction={adjustInventory}
-                              message={`Record the stock adjustment for ${variant.sku}?`}
-                            >
-                              Review stock adjustment
-                            </ConfirmButton>
-                          </form>
+                          <AdminStockAdjustment
+                            idempotencyKey={crypto.randomUUID()}
+                            variantId={variant.id}
+                            sku={variant.sku}
+                            onHand={variant.stock_on_hand}
+                            reserved={variant.reserved_quantity}
+                          />
                         </AdminDialog>
                       </td>
                     </tr>
@@ -336,7 +293,11 @@ export default async function AdminInventoryPage({
                       <td data-label="SKU">{variant?.sku ?? "SKU no longer available"}</td>
                       <td data-label="Change">
                         {movement.on_hand_delta > 0 ? "+" : ""}
-                        {movement.on_hand_delta}
+                        {movement.on_hand_delta} on hand
+                        <span className="admin-table__subtext">
+                          {movement.reserved_delta > 0 ? "+" : ""}
+                          {movement.reserved_delta} reserved · {movement.movement_type}
+                        </span>
                       </td>
                       <td data-label="Reason">{movement.reason}</td>
                       <td data-label="Actor">

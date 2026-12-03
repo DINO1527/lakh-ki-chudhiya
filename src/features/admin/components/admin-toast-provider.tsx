@@ -12,7 +12,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import dynamic from "next/dynamic";
+import { FeedbackAnimation } from "@/components/ui/feedback-animation";
 import { usePathname } from "next/navigation";
 
 type ToastTone = "success" | "error";
@@ -24,46 +24,50 @@ type ToastContextValue = Readonly<{
 }>;
 
 const ToastContext = createContext<ToastContextValue | null>(null);
-const DotLottieReact = dynamic(
-  () => import("@lottiefiles/dotlottie-react").then((module) => module.DotLottieReact),
-  {
-    ssr: false,
-    loading: () => (
-      <span aria-hidden="true" className="admin-toast__mark">
-        ✓
-      </span>
-    ),
-  },
-);
-
 export function AdminToastProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const pathname = usePathname();
-
-  return <AdminToastProviderState key={pathname}>{children}</AdminToastProviderState>;
+  return <AdminToastProviderState>{children}</AdminToastProviderState>;
 }
 
 function AdminToastProviderState({ children }: Readonly<{ children: ReactNode }>) {
-  const [toasts, setToasts] = useState<readonly Toast[]>([]);
+  const pathname = usePathname();
+  const [toastState, setToastState] = useState<{
+    pathname: string | null;
+    items: readonly Toast[];
+  }>({ pathname, items: [] });
+  const toasts = useMemo(
+    () => (toastState.pathname === pathname ? toastState.items : []),
+    [toastState, pathname],
+  );
   const validationIdPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const validationIdSequence = useRef(0);
 
   const dismiss = useCallback((id: string) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id));
+    setToastState((current) => ({
+      ...current,
+      items: current.items.filter((toast) => toast.id !== id),
+    }));
   }, []);
 
-  const push = useCallback((toast: Toast) => {
-    setToasts((current) => {
-      const existing = current.find((item) => item.id === toast.id);
-      const sameToastContent =
-        existing &&
-        existing.tone === toast.tone &&
-        (typeof existing.content !== "string" ||
-          typeof toast.content !== "string" ||
-          existing.content === toast.content);
-      if (sameToastContent) return current;
-      return [...current.filter((item) => item.id !== toast.id), toast].slice(-4);
-    });
-  }, []);
+  const push = useCallback(
+    (toast: Toast) => {
+      setToastState((state) => {
+        const current = state.pathname === pathname ? state.items : [];
+        const existing = current.find((item) => item.id === toast.id);
+        const sameToastContent =
+          existing &&
+          existing.tone === toast.tone &&
+          (typeof existing.content !== "string" ||
+            typeof toast.content !== "string" ||
+            existing.content === toast.content);
+        if (sameToastContent) return state;
+        return {
+          pathname,
+          items: [...current.filter((item) => item.id !== toast.id), toast].slice(-4),
+        };
+      });
+    },
+    [pathname],
+  );
   const contextValue = useMemo(() => ({ toasts, push, dismiss }), [dismiss, push, toasts]);
 
   function reportInvalidField(event: FormEvent<HTMLDivElement>) {
@@ -230,13 +234,7 @@ function AdminToastItem({
       className={`admin-toast admin-toast--${toast.tone}`}
       role={toast.tone === "error" ? "alert" : "status"}
     >
-      {toast.tone === "success" ? (
-        <SuccessAnimation />
-      ) : (
-        <span aria-hidden="true" className="admin-toast__mark">
-          !
-        </span>
-      )}
+      <FeedbackAnimation kind={toast.tone} />
       <div className="admin-toast__copy">{toast.content}</div>
       <button
         aria-label="Dismiss notification"
@@ -260,34 +258,5 @@ function ToastStack({
         <AdminToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
     </div>
-  );
-}
-
-function SuccessAnimation() {
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(true);
-
-  useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setPrefersReducedMotion(preference.matches);
-    update();
-    preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  }, []);
-
-  if (prefersReducedMotion) {
-    return (
-      <span aria-hidden="true" className="admin-toast__mark">
-        ✓
-      </span>
-    );
-  }
-
-  return (
-    <DotLottieReact
-      aria-hidden="true"
-      autoplay
-      className="admin-toast__animation"
-      src="/animations/admin-success.lottie"
-    />
   );
 }

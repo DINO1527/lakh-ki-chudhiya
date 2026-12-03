@@ -53,3 +53,7 @@ The UAT pastel collage fixture is an unpublished synthetic draft. Its size label
 ## Content and current limits
 
 Homepage hero copy is editable and can be saved as draft, published or archived. When no published hero row exists, the storefront uses its existing generic fallback copy. The dashboard currently manages orders and customer listings in addition to products, inventory, content, and staff. Reviews, delivery methods, checkout methods, payment gateways, and reports remain future work.
+
+## December 2026 workflow update
+
+See [ADMIN_EXPERIENCE.md](ADMIN_EXPERIENCE.md) for Add/Remove inventory controls, retry receipts, atomic dispatch shortcuts, return classification, admin loading boundaries and the shared Lottie feedback library. New stock/order RPC migrations require approved UAT application before these controls can save. Confirmation reserves available stock; dispatch consumes it; a sellable return inspection restores it. Delivery and payment are still explicit separate operations.

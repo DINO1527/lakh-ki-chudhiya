@@ -1,5 +1,6 @@
 "use client";
 
+import { FeedbackAnimation } from "@/components/ui/feedback-animation";
 import { useFormStatus } from "react-dom";
 import type { ReactNode } from "react";
 import { Save, Upload, Replace, RefreshCw, Check, Trash2, ArrowUpDown, Plus } from "lucide-react";
@@ -52,7 +53,7 @@ export function AdminSubmitButton({
       value={value}
     >
       {isThisActionPending ? (
-        <span aria-hidden="true" className="admin-button__spinner" />
+        <FeedbackAnimation kind="processing" />
       ) : (
         <Icon aria-hidden="true" size={16} />
       )}

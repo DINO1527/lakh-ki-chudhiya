@@ -2,6 +2,7 @@
 
 import { useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { FeedbackAnimation } from "@/components/ui/feedback-animation";
 import { AdminSubmitButton } from "./admin-submit-button";
 import { AdminToastOutlet } from "./admin-toast-provider";
 
@@ -76,7 +77,10 @@ export function ConfirmButton({
               <X aria-hidden="true" size={18} strokeWidth={1.8} />
             </button>
           </header>
-          <p id={messageId}>{message}</p>
+          <div className="admin-confirm-message">
+            <FeedbackAnimation kind="confirm" />
+            <p id={messageId}>{message}</p>
+          </div>
           <div className="admin-form__actions">
             <button
               className="admin-button admin-button--quiet"
