@@ -1,5 +1,13 @@
 # Design system — Royal Indian luxury / modern editorial
 
+## Owner authentication direction — 2026-12-03
+
+The shared page canvas and base surfaces are white, including bottom scroll space and mobile safe areas. Contain route margins inside the storefront shell; intentional burgundy scene/footer sections keep their own surfaces. Order details show a six-segment burgundy progress bar with the current and next stage, plus an expandable stage list. Exceptions do not imply successful delivery. Review reminders follow verified delivery and missing eligible reviews, appear in account overview/history/details, and clear after submission without waiting for moderation. Use calm inline prompts rather than interrupting dialogs or repeated toasts.
+
+Storefront login/signup/recovery and staff login use burgundy red and white, editorial serif headings, a restrained circle motif and clear icon-led form fields. Reuse one responsive authentication shell and form: two columns on desktop, a compact brand introduction above the form on phones. Password visibility, confirmation feedback, native email/password constraints and pending submit states support the flow. Entrance movement is limited to 12px over 400–500ms and is gated by reduced-motion preference. Public registration creates customer identities only; staff access remains assigned on the backend.
+
+The account workspace extends this direction with a compact mobile Back/title/Shop toolbar, four clear account sections, a persistent storefront bottom dock and a desktop sidebar. White cards use burgundy identity/status cues, plain labels, touch-sized controls and visible empty/error/pending states. The marketing header is hidden on small account screens and the marketing footer is omitted from the account workspace. Profile and password editors include Save/Cancel actions and preserve input during recoverable errors; field errors receive focus. Order history separates fulfilment from payment, supports URL filters/pagination and returns from order details to the selected view. The official Google mark identifies Google authentication without adding another sign-in SDK.
+
 Proposed brand visual direction for handcrafted lac bangles. Maroon and gold accents, warm ivory, richly textured real product photography, editorial serif headings, modern readable body type. No generic gradient-heavy dashboard design on the storefront; admin is intentionally calm and functional.
 
 | Token | Proposed value | Use |
@@ -46,3 +54,8 @@ The owner explicitly requested the cinematic-3d-motion skill for the homepage an
 The owner's four attached references establish a premium mobile shopping app direction for shop, product, quick preview, bag and checkout: white surfaces, burgundy typography/actions, serif editorial titles, large real product photographs, softly sculpted image corners and compact circular controls. This supersedes the initial cream/gold shopping palette. Product photography keeps its actual colours; reference brands, cosmetics, claims, ratings and imagery are not copied.
 
 Phones use a dedicated Back/title/bag toolbar, a floating catalogue navigation dock, native filter sheets and full-screen quick preview. Product details use an edge-to-edge gallery and rounded white information surface; the purchase dock replaces the bottom navigation and offers a size-selection jump before enabling purchase. The bag uses inline quantity steps and a docked checkout action. Desktop keeps the full site navigation and a four-column catalogue. Mobile shopping screens omit the long marketing footer; Home remains available through Back/navigation. Keep native focus, named controls, safe areas, reduced-motion alternatives and server-authoritative quotes.
+
+
+## Order and review refinement — 2026-12-03
+
+Order details use a clear status panel, saved-item cards, delivery snapshot and a separate payment/price summary. Desktop places the summary beside the details; phones stack them. Review editing belongs to order details. Each purchased item shows its saved review and moderation state, with one active editor across the order. Touch-sized star choices, a character counter, explicit moderation copy, disabled pending actions, inline failures and return-to-trigger focus replace repeated always-open forms. Package/number markers identify immutable order items without inventing product-photo snapshots.

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/features/customers/components/auth-shell";
+import { AuthForm } from "@/features/customers/components/auth-form";
 import Link from "next/link";
 import {
   registerCustomer,
@@ -22,10 +24,10 @@ export default async function CustomerRegisterPage({ searchParams }: PageProps) 
   const next = safeCustomerReturnPath(first(params.next));
   const resent = first(params.resent) === "1";
   return (
-    <main className="page-shell account-page" id="main-content">
-      <p className="eyebrow">Customer account</p>
-      <h1 className="page-heading">Create an account</h1>
-      <p className="page-intro">Use an email address you can access to receive account messages.</p>
+    <AuthShell
+      title="Make it yours."
+      description="Create your account and keep your favourite finds close."
+    >
       {status === "check-email" && (
         <p className="form-message" role="status">
           {resent
@@ -39,55 +41,16 @@ export default async function CustomerRegisterPage({ searchParams }: PageProps) 
         </p>
       )}
       {status === "check-email" && (
-        <form action={resendCustomerConfirmation} className="account-form">
-          <input name="next" type="hidden" value={next} />
-          <label>
-            Email for verification
-            <input autoComplete="email" maxLength={254} name="email" required type="email" />
-          </label>
-          <button className="button button--secondary" type="submit">
-            Resend verification email
-          </button>
-        </form>
+        <AuthForm action={resendCustomerConfirmation} mode="resend" next={next} />
       )}
-      <form action={registerCustomer} className="account-form">
-        <input name="next" type="hidden" value={next} />
-        <label>
-          Name
-          <input autoComplete="name" maxLength={120} name="full_name" required />
-        </label>
-        <label>
-          Email
-          <input autoComplete="email" maxLength={254} name="email" required type="email" />
-        </label>
-        <label>
-          Password
-          <input
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
-            name="password"
-            required
-            type="password"
-          />
-          <span className="field-hint">Use at least 12 characters.</span>
-        </label>
-        <label>
-          Confirm password
-          <input
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={128}
-            name="confirm_password"
-            required
-            type="password"
-          />
-        </label>
-        <button className="button button--primary" type="submit">
-          Create account
-        </button>
-      </form>
+      {status !== "check-email" && (
+        <AuthForm action={registerCustomer} mode="register" next={next} />
+      )}
       <GoogleSignInOption next={next} />
+      <p className="auth-hint">
+        Already use Google with this email? Continue with Google. To add a password, use the
+        password reset link for the same email.
+      </p>
       <p className="account-links">
         Already registered?{" "}
         <Link
@@ -96,7 +59,7 @@ export default async function CustomerRegisterPage({ searchParams }: PageProps) 
           Sign in
         </Link>
       </p>
-    </main>
+    </AuthShell>
   );
 }
 

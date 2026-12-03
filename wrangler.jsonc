@@ -9,10 +9,24 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
   },
+  "ratelimits": [
+    {
+      "name": "AUTH_RATE_LIMITER",
+      "namespace_id": "10032",
+      "simple": { "limit": 10, "period": 60 },
+    },
+  ],
   "env": {
     "uat": {
       "name": "lakh-ki-chudhiya-uat",
       "workers_dev": true,
+      "ratelimits": [
+        {
+          "name": "AUTH_RATE_LIMITER",
+          "namespace_id": "10031",
+          "simple": { "limit": 10, "period": 60 },
+        },
+      ],
       "assets": {
         "directory": ".open-next/assets",
         "binding": "ASSETS",
@@ -24,6 +38,13 @@
     "live": {
       "name": "lakh-ki-chudhiya-live",
       "workers_dev": true,
+      "ratelimits": [
+        {
+          "name": "AUTH_RATE_LIMITER",
+          "namespace_id": "10033",
+          "simple": { "limit": 10, "period": 60 },
+        },
+      ],
       "assets": {
         "directory": ".open-next/assets",
         "binding": "ASSETS",

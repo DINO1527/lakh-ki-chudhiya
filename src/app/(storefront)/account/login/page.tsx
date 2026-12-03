@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AuthShell } from "@/features/customers/components/auth-shell";
+import { AuthForm } from "@/features/customers/components/auth-form";
 import Link from "next/link";
 import { signInCustomer } from "@/features/customers/server/auth-actions";
 import { safeCustomerReturnPath } from "@/features/customers/domain/auth-navigation";
@@ -18,10 +20,10 @@ export default async function CustomerLoginPage({ searchParams }: PageProps) {
   const status = first(params.status);
   const next = safeCustomerReturnPath(first(params.next));
   return (
-    <main className="page-shell account-page" id="main-content">
-      <p className="eyebrow">Your account</p>
-      <h1 className="page-heading">Sign in</h1>
-      <p className="page-intro">Sign in to view your orders and keep your cart across visits.</p>
+    <AuthShell
+      title="Welcome back."
+      description="Sign in for your orders, saved details and a bag that follows you."
+    >
       {status === "signed-out" && (
         <p className="form-message" role="status">
           You have been signed out.
@@ -32,26 +34,7 @@ export default async function CustomerLoginPage({ searchParams }: PageProps) {
           {loginErrorMessage(error)}
         </p>
       )}
-      <form action={signInCustomer} className="account-form">
-        <input name="next" type="hidden" value={next} />
-        <label>
-          Email
-          <input autoComplete="email" maxLength={254} name="email" required type="email" />
-        </label>
-        <label>
-          Password
-          <input
-            autoComplete="current-password"
-            maxLength={1_024}
-            name="password"
-            required
-            type="password"
-          />
-        </label>
-        <button className="button button--primary" type="submit">
-          Sign in
-        </button>
-      </form>
+      <AuthForm action={signInCustomer} mode="login" next={next} />
       <GoogleSignInOption next={next} />
       <div className="account-links">
         <Link href="/account/forgot-password">Forgot password?</Link>
@@ -61,7 +44,7 @@ export default async function CustomerLoginPage({ searchParams }: PageProps) {
           Create a customer account
         </Link>
       </div>
-    </main>
+    </AuthShell>
   );
 }
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { Database } from "@/types/database";
 
 export function isSupabaseServerConfigured(): boolean {
@@ -32,8 +32,14 @@ export async function createSupabaseServerClient() {
   }
 
   const cookieStore = await cookies();
+  const requestHost = (await headers()).get("host") ?? "";
 
   return createServerClient<Database>(url, key, {
+    auth: { flowType: "pkce" },
+    cookieOptions: {
+      sameSite: "lax",
+      secure: !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(requestHost),
+    },
     cookies: {
       getAll() {
         return cookieStore.getAll();

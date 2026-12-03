@@ -1,5 +1,7 @@
 # Security and privacy checklist
 
+Authentication UI/control changes and the remaining hosted acceptance matrix are tracked in [AUTH_SECURITY.md](AUTH_SECURITY.md). Local unit/build results do not certify hosted Auth configuration or RLS.
+
 - Anonymous users read published product/content only. Customers access their own profile, address, cart, orders and review eligibility. Guest order access requires an unguessable expiring authorization mechanism, not readable order reference. Staff get explicit server-checked permissions; owner handles sensitive settings. Never trust editable user metadata for roles.
 - Enable RLS on exposed tables, least-privilege grants, explicit policies for SELECT/INSERT/UPDATE/DELETE, safe views/functions. Test anon, customer A/B and permitted/denied staff. Elevated service/secret keys never in browser or logs; prefer user-scoped client. Carefully review SECURITY DEFINER functions, fixed search_path, schema qualification and execute grants. Auth checks at every mutation/read boundary, not middleware/layout alone.
 - Zod server validation, size/count/file bounds, server-side totals and idempotency including replay mismatch. Atomic PostgreSQL transactions, row locks/constraints for stock, status and eligibility. Rate-limit checkout/auth/reviews/uploads with low-cost compatible approach. Verify origin/CSRF defenses for cookie-authenticated mutations, restrict redirects, no open redirects, render reviews as safe text; no untrusted HTML.

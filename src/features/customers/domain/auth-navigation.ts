@@ -3,6 +3,8 @@ const CUSTOMER_DESTINATIONS = new Set([
   "/cart",
   "/checkout",
   "/account/reset-password",
+  "/account/profile",
+  "/account/security",
 ]);
 
 export function safeCustomerReturnPath(value: unknown): string {

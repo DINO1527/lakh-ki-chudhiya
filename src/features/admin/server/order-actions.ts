@@ -37,6 +37,8 @@ export async function transitionOrderStatus(formData: FormData): Promise<never> 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/account/orders");
+  revalidatePath("/account");
+  revalidatePath("/order/[reference]", "page");
   redirect("/admin/orders?saved=1");
 }
 
