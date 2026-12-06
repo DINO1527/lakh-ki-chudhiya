@@ -1,5 +1,23 @@
 # Architecture and dependency boundaries
 
+## Query and write scope — 2026-12-06
+
+`requireStaff` memoizes its no-argument session read with React `cache`, which is limited to the current server render request. Allowed-role checks remain outside that cache and run on every call. Actions/RPCs retain independent authorization; there is no shared identity cache or privileged client substitution.
+
+Cart synchronization debounces and serializes desired snapshots and skips acknowledged identical content. Hydration is keyed to the current server snapshot, so a new server response cannot sync stale pre-hydration state. The database locks replacements per customer, deletes removed lines, and inserts/updates only new or changed quantities; unchanged line timestamps survive. Failed responses invalidate the client's acknowledgement because the database might already have committed. This is not a distributed cart revision/conflict-resolution protocol.
+
+Authenticated product media signing batches unique paths for editor/preview requests and signs only selected covers in product lists. Public card/cart covers use a bounded per-product lateral read; full detail galleries still load their complete published photos. Cart previews read only public product identity/set count, active size metadata and cover photos. Related cards select four available published IDs in the preferred published collection, with a featured available fallback, and avoid Shop filters/collection gallery queries.
+
+Approved review totals aggregate in SQL for at most fifty requested published, review-enabled products. Rating-query failure is an error rather than an invented zero count. Admin customers use a staff-guarded aggregate over all account-linked orders and paginate the latest contact snapshots in thirty-customer pages, with deterministic latest-order ties and complete counts. Existing customer-order/review indexes support these reads; no new speculative index is added without execution plans.
+
+Product details and an optional order move save in one guarded transaction. Normal details-only saves avoid the global reorder lock; no-op details and positions do not rewrite rows. A real move retains the existing catalogue lock and writes only changed positions. Migration `20261206020000_query_efficiency.sql` is required before deploying the matching queries/actions. Apply reviewed pending migrations in order to UAT and verify their database acceptance before promotion.
+
+## Purchase selection boundary — 2026-12-06
+
+Quick View and canonical products compose the same purchase sheet. `/api/products/[id]/options` validates one UUID and calls `get_public_purchase_options`; its fixed-search-path SQL function returns only active variants of a published product and a purchase allowance capped at the existing 99-set cart limit. The allowance is on-hand minus reservations, without exposing private inventory columns or changing stock. The client subtracts the existing bag quantity, checks again before adding, and requires renewed confirmation after price changes. Checkout and staff reservation remain authoritative for concurrent stock changes.
+
+The optional `images=1` response loads at most twenty published image rows behind an explicit published-parent check, including for staff sessions. It reuses bounded public signed URLs; ordinary size checks do not query media. Responses are private/no-store and service-worker API exclusions remain in force. No elevated key is used. Apply migration `20261206010000_public_purchase_options.sql` through the approved UAT workflow before deploying this UI; a missing function yields recoverable availability failure rather than an unchecked add. Raw private inventory grants remain unchanged.
+
 Single deployable full-stack Next.js App Router, Supabase PostgreSQL/Auth/Storage, hosted on Cloudflare Workers. Product media uses a private Supabase Storage bucket. Modular monolith; feature boundaries follow products, cart, checkout, orders, inventory, customers, reviews, media and administration. No duplicate data store or separate server at launch.
 
 Environment boundary: development and testing target the isolated UAT Supabase project; the `main` release target uses a separate live project. Both use the same ordered migrations and private `product-media` bucket configuration, with independent objects. Only synthetic fixtures belong in UAT. App and deployment connections still require environment-specific configuration. See [ENVIRONMENTS.md](ENVIRONMENTS.md) for setup and release gates. Never select the database or environment based on client-supplied values.

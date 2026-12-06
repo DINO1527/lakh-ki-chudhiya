@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
 import { AdminNotice, AdminPageHeader } from "@/features/admin/components/admin-ui";
 import { getAdminCustomers } from "@/features/admin/server/customer-data";
+import { AdminPagination } from "@/features/admin/components/admin-pagination";
+import { CUSTOMERS_PER_PAGE } from "@/features/admin/domain/customer-page";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Customers" };
 
-export default async function AdminCustomersPage() {
-  const result = await getAdminCustomers();
+export default async function AdminCustomersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const rawPage = Array.isArray(params.page) ? params.page[0] : params.page;
+  const result = await getAdminCustomers(
+    rawPage && /^[0-9]{1,6}$/.test(rawPage) ? Number(rawPage) : 1,
+  );
   return (
     <div className="admin-page-stack">
       <AdminPageHeader eyebrow="Commerce" title="Customers" />
@@ -44,6 +54,16 @@ export default async function AdminCustomersPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {result.status === "ready" && (
+        <AdminPagination
+          action="/admin/customers"
+          page={result.page}
+          pageSize={CUSTOMERS_PER_PAGE}
+          total={result.total}
+          query={{}}
+          itemLabel="customers"
+        />
       )}
     </div>
   );

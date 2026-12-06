@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
+import { photoSwipeDirection } from "../domain/gallery-navigation";
 import type { PublicImage } from "../domain/catalogue";
 
 export function ProductGallery({
@@ -21,6 +22,52 @@ export function ProductGallery({
   const viewerRef = useRef<HTMLDialogElement>(null);
   const viewerTitleId = useId();
   const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const pointerStart = useRef<{ x: number; y: number; id: number } | null>(null);
+  const suppressClick = useRef(false);
+  const swipeHandlers = {
+    onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
+      suppressClick.current = false;
+      pointerStart.current =
+        event.isPrimary && event.button === 0
+          ? { x: event.clientX, y: event.clientY, id: event.pointerId }
+          : null;
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => {
+      const start = pointerStart.current;
+      if (!start || start.id !== event.pointerId || images.length < 2) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        suppressClick.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+    },
+    onPointerCancel: () => {
+      pointerStart.current = null;
+      suppressClick.current = false;
+    },
+    onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => {
+      const start = pointerStart.current;
+      pointerStart.current = null;
+      if (!start || start.id !== event.pointerId) return;
+      const direction = photoSwipeDirection(
+        start,
+        { x: event.clientX, y: event.clientY },
+        images.length,
+      );
+      if (direction) {
+        suppressClick.current = true;
+        movePhoto(direction);
+      }
+    },
+    onClickCapture: (event: React.MouseEvent) => {
+      if (suppressClick.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClick.current = false;
+      }
+    },
+  };
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -37,7 +84,7 @@ export function ProductGallery({
 
   return (
     <section aria-label={`${label} photos`} className={`product-gallery ${className}`.trim()}>
-      <div className="product-gallery__main">
+      <div className="product-gallery__main" {...swipeHandlers}>
         {selectedImage ? (
           <button
             aria-haspopup="dialog"
@@ -48,6 +95,7 @@ export function ProductGallery({
           >
             <Image
               alt={selectedImage.altText}
+              draggable={false}
               className="product-gallery__image"
               height={1000}
               key={selectedImage.id}
@@ -64,6 +112,19 @@ export function ProductGallery({
           <p className="product-gallery__empty">Verified product photography will appear here.</p>
         )}
       </div>
+      {images.length > 1 && (
+        <div className="product-gallery__navigation">
+          <button aria-label="Previous photo" onClick={() => movePhoto(-1)} type="button">
+            ‹
+          </button>
+          <p aria-live="polite">
+            {selectedIndex + 1} / {images.length}
+          </p>
+          <button aria-label="Next photo" onClick={() => movePhoto(1)} type="button">
+            ›
+          </button>
+        </div>
+      )}
       {images.length > 1 ? (
         <div aria-label="Choose photo angle" className="product-gallery__thumbnails">
           {images.map((image, index) => (
@@ -114,9 +175,10 @@ export function ProductGallery({
                   <span aria-hidden="true">‹</span>
                 </button>
               ) : null}
-              <div className="product-image-viewer__image">
+              <div className="product-image-viewer__image" {...swipeHandlers}>
                 <Image
                   alt={selectedImage.altText}
+                  draggable={false}
                   fill
                   key={selectedImage.id}
                   sizes="100vw"

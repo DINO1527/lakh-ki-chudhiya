@@ -1,3 +1,4 @@
+import { signPrivateMedia, selectMediaCovers } from "@/features/admin/server/sign-private-media";
 import Image from "next/image";
 import Link from "next/link";
 import { Pencil } from "lucide-react";
@@ -42,50 +43,47 @@ export default async function AdminProductsPage({
   const { data, count, error } = await query.range(from, from + PAGE_SIZE - 1);
   if (error) logAdminQueryFailure("loadProducts", "products", error.code);
   const products = data ?? [];
-  const mediaResult = products.length
-    ? await supabase
-        .from("product_media")
-        .select("id, product_id, storage_path, alt_text, media_type, status, sort_order")
-        .in(
-          "product_id",
-          products.map((product) => product.id),
-        )
-        .eq("media_type", "image")
-        .in("status", ["draft", "published"])
-        .order("sort_order")
-        .order("id")
-        .limit(PAGE_SIZE * 20)
-    : { data: [], error: null };
-  const variantsResult = products.length
-    ? await supabase
-        .from("product_variants")
-        .select("product_id, is_active")
-        .in(
-          "product_id",
-          products.map((product) => product.id),
-        )
-        .limit(PAGE_SIZE * 40)
-    : { data: [], error: null };
+  const [mediaResult, variantsResult] = await Promise.all([
+    products.length
+      ? supabase
+          .from("product_media")
+          .select("id, product_id, storage_path, alt_text, media_type, status, sort_order")
+          .in(
+            "product_id",
+            products.map((product) => product.id),
+          )
+          .eq("media_type", "image")
+          .in("status", ["draft", "published"])
+          .order("sort_order")
+          .order("id")
+          .limit(PAGE_SIZE * 20)
+      : Promise.resolve({ data: [], error: null }),
+    products.length
+      ? supabase
+          .from("product_variants")
+          .select("product_id, is_active")
+          .in(
+            "product_id",
+            products.map((product) => product.id),
+          )
+          .limit(PAGE_SIZE * 40)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
   if (mediaResult.error)
     logAdminQueryFailure("loadProductCardImages", "product_media", mediaResult.error.code);
   if (variantsResult.error)
     logAdminQueryFailure("loadProductPublishChecks", "product_variants", variantsResult.error.code);
   const mediaRows = mediaResult.data ?? [];
-  const signedMedia = mediaRows.length
-    ? await supabase.storage.from("product-media").createSignedUrls(
-        mediaRows.map((media) => media.storage_path),
-        300,
-      )
-    : { data: [], error: null };
-  if (signedMedia.error)
-    logAdminQueryFailure("signProductCardImages", "product-media", signedMedia.error.name);
-  const coverByProduct = new Map<string, { url: string; altText: string }>();
-  mediaRows.forEach((media, index) => {
-    const url = signedMedia.data?.[index]?.signedUrl;
-    if (url && !coverByProduct.has(media.product_id)) {
-      coverByProduct.set(media.product_id, { url, altText: media.alt_text });
-    }
-  });
+  // Keep all metadata for publication checks, but sign only displayed covers.
+  const coverRows = selectMediaCovers(mediaRows);
+  const signedCovers = await signPrivateMedia(supabase, coverRows);
+  const coverByProduct = new Map(
+    signedCovers.flatMap((media) =>
+      media.signedUrl
+        ? [[media.product_id, { url: media.signedUrl, altText: media.alt_text }] as const]
+        : [],
+    ),
+  );
   const publishBlockersByProduct = new Map(
     products.map((product) => {
       const blockers =
@@ -143,7 +141,7 @@ export default async function AdminProductsPage({
                   : "The product status could not be changed. Refresh the product list and try again."}
         </AdminNotice>
       ) : null}
-      {mediaResult.error || signedMedia.error ? (
+      {mediaResult.error || signedCovers.some((cover) => !cover.signedUrl) ? (
         <AdminNotice tone="error">Some product images could not be loaded.</AdminNotice>
       ) : null}
       {variantsResult.error ? (
@@ -304,10 +302,13 @@ export default async function AdminProductsPage({
                           </div>
                         </td>
                         <td data-label="Last updated">
-                          {new Intl.DateTimeFormat("en-LK", {
-                            dateStyle: "medium",
-                            timeZone: "Asia/Colombo",
-                          }).format(new Date(product.updated_at))}
+                          <time dateTime={product.updated_at}>
+                            {new Intl.DateTimeFormat("en-LK", {
+                              dateStyle: "medium",
+                              timeStyle: "medium",
+                              timeZone: "Asia/Colombo",
+                            }).format(new Date(product.updated_at))}
+                          </time>
                         </td>
                         <td className="admin-product-table__action-cell" data-label="Actions">
                           <Link

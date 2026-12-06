@@ -1,5 +1,11 @@
 # Design system — Royal Indian luxury / modern editorial
 
+## Owner purchase flow refinement — 2026-12-06
+
+Quick View and product details keep Add to bag and Buy now available before size selection. Either opens the shared bottom sheet for size and complete-set quantity, with an explicit confirmation matching the chosen intent. This supersedes the earlier size-selection jump before enabling purchase. Use labelled native radio options, disabled unavailable sizes, minus/plus quantity controls, current availability checks, inline retry feedback, safe-area padding and a sticky sheet confirmation. Subtract quantities already in the bag from the server allowance; adding never reserves stock. Preserve Quick View and restore focus when its nested sheet closes. Buy now includes existing bag items in checkout.
+
+Quick View fetches up to twenty published photos on opening; catalogue cards keep their single-image payload. The shared gallery supports touch swipes, thumbnails, previous/next controls, photo count and enlargement. Keep vertical scrolling, pinch zoom and keyboard access available. White surfaces and burgundy actions apply at phone, tablet and desktop sizes; entrance motion respects reduced-motion preference.
+
 ## Owner authentication direction — 2026-12-03
 
 The shared page canvas and base surfaces are white, including bottom scroll space and mobile safe areas. Contain route margins inside the storefront shell; intentional burgundy scene/footer sections keep their own surfaces. Order details show a six-segment burgundy progress bar with the current and next stage, plus an expandable stage list. Exceptions do not imply successful delivery. Review reminders follow verified delivery and missing eligible reviews, appear in account overview/history/details, and clear after submission without waiting for moderation. Use calm inline prompts rather than interrupting dialogs or repeated toasts.

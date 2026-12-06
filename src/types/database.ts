@@ -365,6 +365,51 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      get_public_product_covers: {
+        Args: { p_product_ids: string[] };
+        Returns: {
+          id: string;
+          product_id: string;
+          storage_path: string;
+          alt_text: string;
+          sort_order: number;
+        }[];
+      };
+      save_product_details: {
+        Args: {
+          p_product_id: string;
+          p_title: string;
+          p_slug: string;
+          p_description: string;
+          p_material: string;
+          p_care_instructions: string;
+          p_set_count: number;
+          p_delivery_fee_minor: number | null;
+          p_cod_enabled: boolean;
+          p_reviews_enabled: boolean;
+          p_sort_order: number | null;
+        };
+        Returns: undefined;
+      };
+      get_public_review_summaries: {
+        Args: { p_product_ids: string[] };
+        Returns: { product_id: string; average_rating: number; review_count: number }[];
+      };
+      get_admin_customer_page: { Args: { p_page: number }; Returns: Json };
+      get_related_product_ids: {
+        Args: { p_product_id: string; p_collection_id?: string | null };
+        Returns: { product_id: string }[];
+      };
+      get_public_purchase_options: {
+        Args: { p_product_id: string };
+        Returns: {
+          id: string;
+          size_code: string | null;
+          inner_diameter_mm: number | null;
+          price_minor: number;
+          purchase_limit: number;
+        }[];
+      };
       move_product_display_order: {
         Args: { p_product_id: string; p_sort_order: number };
         Returns: undefined;

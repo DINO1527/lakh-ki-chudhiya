@@ -1,3 +1,4 @@
+import { signPrivateMedia } from "@/features/admin/server/sign-private-media";
 import { AdminPersistedForm } from "@/features/admin/components/admin-persisted-form";
 import { AdminFormNavigation } from "@/features/admin/components/admin-section-tabs";
 import Image from "next/image";
@@ -190,14 +191,7 @@ export default async function AdminProductEditorPage({
   }
   const collections = collectionsResult.data ?? [];
   const selectedCollectionIds = new Set((linksResult.data ?? []).map((link) => link.collection_id));
-  const media = await Promise.all(
-    (mediaResult.data ?? []).map(async (item) => {
-      const { data } = await supabase.storage
-        .from("product-media")
-        .createSignedUrl(item.storage_path, 300);
-      return { ...item, signedUrl: data?.signedUrl ?? null };
-    }),
-  );
+  const media = await signPrivateMedia(supabase, mediaResult.data ?? []);
   const publishedImageCount = media.filter((item) => item.status === "published").length;
   const errorValue = Array.isArray(query.error) ? query.error[0] : query.error;
   const flashValue = [
@@ -245,7 +239,8 @@ export default async function AdminProductEditorPage({
       variantsResult.error ||
       collectionsResult.error ||
       linksResult.error ||
-      mediaResult.error ? (
+      mediaResult.error ||
+      media.some((item) => !item.signedUrl) ? (
         <AdminNotice tone="error">
           Some product information could not be loaded. Refresh or contact the owner.
         </AdminNotice>

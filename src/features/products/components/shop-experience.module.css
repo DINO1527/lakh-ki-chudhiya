@@ -694,3 +694,16 @@
   border-radius: 2rem;
   background: var(--color-border-brand-strong);
 }
+
+.quickGallery {
+  min-width: 0;
+  padding-bottom: 1.25rem;
+}
+@media (max-width: 48rem) {
+  .quickGallery {
+    padding-bottom: 2rem;
+  }
+}
+:global(body):has(.quickDialog[open]) {
+  overflow: hidden;
+}
