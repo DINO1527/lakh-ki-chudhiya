@@ -1016,6 +1016,9 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 
 - Final recheck: pnpm cf:build also passed after the footer streaming revision, including Next TypeScript and OpenNext worker generation. Restored build-generated next-env.d.ts to its original dev-type import paths. The task-started local production server on 3014 was stopped; existing preview processes were preserved. No browser visual or Worker runtime acceptance was added.
 
+### Homepage sculpture follow-up
+The two hero poses now share one reversible scroll timeline. The final turn finishes while the sculpture is still visible. The burgundy scene stays opaque as Collections scrolls over it, including on phones. No section pin or extra scroll distance was added.
+
 ### 2026-12-03 — Reconcile payment PR with latest dev
 
 - Owner reported trouble opening the payment PR. Fresh fetch showed origin/dev advanced from bbaad7c to 2fc66e0 through PRs #44 (storefront smoothing) and #45 (cumulative order progression). Git's merge analysis confirmed conflicts in docs/PROGRESS.md and the admin Orders page. GitHub search found no existing PR for codex/checkout-card-cod at inspection time; the connector's earlier PR-creation 403 remains a separate permission limitation.

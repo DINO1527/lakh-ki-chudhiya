@@ -8,7 +8,7 @@ import styles from "./home-motion.module.css";
 gsap.registerPlugin(ScrollTrigger);
 export function HomeMotion({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const { pose, layer, allowed, ready, setSequenceVisible } = useCinematicScene();
+  const { pose, allowed, ready, setSequenceVisible } = useCinematicScene();
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -69,7 +69,6 @@ export function HomeMotion({ children }: { children: ReactNode }) {
         (mediaContext) => {
           const { desktop, motion } = mediaContext.conditions ?? {};
           Object.assign(pose.current, createCinematicPose(!desktop));
-          if (layer.current) gsap.set(layer.current, { opacity: 1 });
           if (!motion) return;
           gsap.fromTo(
             "[data-hero-word]",
@@ -88,7 +87,19 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             { y: 28, opacity: 0 },
             { y: 0, opacity: 1, duration: 1, stagger: 0.12, delay: 0.65, ease: "power3.out" },
           );
-          gsap.to(pose.current, {
+          // Complete the rotation while the sculpture is still visible above Collections.
+          const flight = gsap.timeline({
+            defaults: { duration: 1, ease: "none" },
+            scrollTrigger: {
+              trigger: hero,
+              start: "top top",
+              endTrigger: chapter,
+              end: "bottom 65%",
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          });
+          flight.to(pose.current, {
             x: 0,
             y: desktop ? -0.19 : -0.16,
             rotationX: 1.1,
@@ -98,10 +109,9 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             scale: desktop ? 0.64 : 0.72,
             light: 1,
             ease: "none",
-            scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 1 },
           });
-          gsap.to(pose.current, {
-            y: desktop ? -0.075 : -0.06,
+          flight.to(pose.current, {
+            y: desktop ? -0.075 : 0.12,
             scale: desktop ? 0.76 : 0.85,
             rotationY: 3.8,
             rotationX: 1.42,
@@ -110,25 +120,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             cameraZ: 5.8,
             ease: "none",
             immediateRender: false,
-            scrollTrigger: {
-              trigger: chapter,
-              start: "top top",
-              end: "bottom top",
-              scrub: 1,
-              invalidateOnRefresh: true,
-            },
           });
-          if (layer.current)
-            gsap.to(layer.current, {
-              opacity: 0,
-              ease: "none",
-              scrollTrigger: {
-                trigger: "#home-catalogue",
-                start: "top 75%",
-                end: "top 15%",
-                scrub: true,
-              },
-            });
           gsap.fromTo(
             "[data-chapter-title]",
             { y: 60, opacity: 0 },
@@ -202,7 +194,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
       document.body.style.removeProperty("--home-nav-surface");
       document.body.style.removeProperty("--home-nav-ink");
     };
-  }, [layer, pose, setSequenceVisible]);
+  }, [pose, setSequenceVisible]);
   useLayoutEffect(() => {
     if (!ready || !allowed) return;
     const context = gsap.context(() => {
