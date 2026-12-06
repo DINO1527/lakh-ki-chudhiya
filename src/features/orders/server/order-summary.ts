@@ -27,7 +27,7 @@ export type OrderSummary = {
   discount_minor: number;
   delivery_fee_minor: number | null;
   total_minor: number | null;
-  payment_method: "manual" | "cod";
+  payment_method: "manual" | "cod" | "card";
   offer_name_snapshot: string | null;
   whatsapp_number: string | null;
   status: OrderStatus;
@@ -179,7 +179,8 @@ function parseGuestSummary(value: unknown): OrderSummary | null {
       typeof order.delivery_fee_minor === "number" ? order.delivery_fee_minor : null,
     total_minor: typeof order.total_minor === "number" ? order.total_minor : null,
     status: order.status as OrderStatus,
-    payment_method: order.payment_method === "cod" ? "cod" : "manual",
+    payment_method:
+      order.payment_method === "cod" ? "cod" : order.payment_method === "card" ? "card" : "manual",
     offer_name_snapshot:
       typeof order.offer_name_snapshot === "string" ? order.offer_name_snapshot : null,
     whatsapp_number: null,

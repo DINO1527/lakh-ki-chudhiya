@@ -13,31 +13,6 @@ import { colomboDateTimeLocalToUtc } from "@/features/promotions/domain/schedule
 
 const MAX_OFFER_BANNER_BYTES = 5 * 1024 * 1024;
 
-export async function saveCommerceSettings(formData: FormData): Promise<never> {
-  const phoneInput = formText(formData, "whatsapp_number", 32);
-  const codEnabled = formData.get("cod_enabled") === "on";
-  if (phoneInput === null) redirect("/admin/settings/commerce?error=invalid");
-  const normalizedPhone = phoneInput.replace(/[^0-9]/g, "");
-  if (normalizedPhone !== "" && !/^[1-9][0-9]{7,14}$/.test(normalizedPhone)) {
-    redirect("/admin/settings/commerce?error=invalid");
-  }
-  if (codEnabled && !normalizedPhone) redirect("/admin/settings/commerce?error=phone_required");
-
-  const { supabase } = await requireStaff(["owner"]);
-  const { error } = await supabase.rpc("save_commerce_settings", {
-    p_whatsapp_number: normalizedPhone || null,
-    p_cod_enabled: codEnabled,
-  });
-  if (error) {
-    logAdminActionFailure("saveCommerceSettings", "store_settings", error.code);
-    redirect("/admin/settings/commerce?error=save");
-  }
-  revalidatePath("/admin/settings/commerce");
-  revalidatePath("/cart");
-  revalidatePath("/checkout");
-  redirect("/admin/settings/commerce?saved=1");
-}
-
 export async function saveOffer(formData: FormData): Promise<never> {
   const offerIdInput = formText(formData, "offer_id", 36);
   const offerId = offerIdInput === "" ? null : offerIdInput;

@@ -1,5 +1,7 @@
 # Lakh Ki Chudhiya | Stage 2 in progress
 
+Checkout update (2026-12-03): the owner requested card/COD checkout instead of the seller/manual choice. Local implementation, migration prerequisites, secure credential setup and pending payment acceptance gates are documented in [PAYMENTS.md](docs/PAYMENTS.md). No payment keys or live activation are included. Earlier WhatsApp-only descriptions below are historical baseline.
+
 This workspace began as a documentation and skill kit for a premium handcrafted lac bangle store. It now contains a Next.js App Router foundation, a Cloudflare Workers adapter build, responsive storefront catalogue routes, and a protected admin workspace for products, collections, homepage content, staff access and per-SKU stock adjustments. Stage 2 migrations and hosted Worker checks pass on UAT and live. The live Worker is deployed at `https://lakh-ki-chudhiya-live.dinoshan-theiventhiran.workers.dev`. The shop shows empty states when no approved catalogue is configured; UAT fixtures are synthetic and visibly marked not for sale. Real product imagery, owner-approved prices and verified sizes are still required before sale. It is **not a production storefront**. The 13 bundled project skills remain available, and the reviewed Supabase Postgres best-practices skill is installed at project scope.
 
 ## Start in Codex

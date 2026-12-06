@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { orderActions, orderActionHint, adminOrderResultHref } from "./order-workflow";
+import {
+  orderActions,
+  orderActionHint,
+  adminOrderResultHref,
+  selectOrderAction,
+} from "./order-workflow";
 describe("admin fulfilment actions", () => {
   it("retains safe list filters after mutations and ignores redirect injection", () => {
     const form = new FormData();
@@ -15,16 +20,51 @@ describe("admin fulfilment actions", () => {
       "/admin/orders?error=stale&q=LKC-012",
     );
   });
-  it("requires stock confirmation before dispatch shortcuts", () => {
-    expect(orderActions("pending_confirmation", true)).toEqual(["confirmed", "cancelled"]);
-    expect(orderActions("confirmed", true)).toContain("dispatched");
-    expect(orderActions("processing", false)).toEqual(["dispatched", "packed"]);
+  it("offers every later fulfilment step from the current status", () => {
+    expect(orderActions("pending_confirmation", true)).toEqual([
+      "confirmed",
+      "processing",
+      "packed",
+      "dispatched",
+      "delivered",
+      "cancelled",
+    ]);
+    expect(orderActions("confirmed", true)).toEqual([
+      "processing",
+      "packed",
+      "dispatched",
+      "delivered",
+      "cancelled",
+    ]);
+    expect(orderActions("processing", false)).toEqual(["packed", "dispatched", "delivered"]);
   });
-  it("requires a separate delivery confirmation and never cancels shipped stock", () => {
+
+  it("auto-selects preceding stages through delivery and trims later stages on uncheck", () => {
+    expect(selectOrderAction("pending_confirmation", "confirmed", "dispatched", true, true)).toBe(
+      "dispatched",
+    );
+    expect(selectOrderAction("pending_confirmation", "confirmed", "delivered", true, true)).toBe(
+      "delivered",
+    );
+    expect(selectOrderAction("pending_confirmation", "dispatched", "packed", false, true)).toBe(
+      "processing",
+    );
+    expect(selectOrderAction("pending_confirmation", "delivered", "dispatched", false, true)).toBe(
+      "packed",
+    );
+    expect(selectOrderAction("pending_confirmation", "dispatched", "cancelled", true, true)).toBe(
+      "cancelled",
+    );
+    expect(selectOrderAction("pending_confirmation", "cancelled", "cancelled", false, true)).toBe(
+      "confirmed",
+    );
+  });
+  it("keeps delivery confirmation explicit and never cancels shipped stock", () => {
     expect(orderActions("dispatched", true)).toEqual(["delivered"]);
     expect(orderActions("confirmed", false)).not.toContain("cancelled");
     for (const status of ["delivered", "delivery_failed", "cancelled", "unknown"])
       expect(orderActions(status, true)).toEqual([]);
-    expect(orderActionHint("dispatched")).toContain("Payment stays separate");
+    expect(orderActionHint("dispatched", "confirmed")).toContain("Payment stays separate");
+    expect(orderActionHint("delivered", "pending_confirmation")).toContain("customer receipt");
   });
 });

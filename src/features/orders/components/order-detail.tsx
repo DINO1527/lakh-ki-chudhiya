@@ -1,3 +1,5 @@
+import { CardPaymentControl } from "@/features/payments/components/card-payment-control";
+import { paymentMethodLabel } from "@/features/payments/domain/payment";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -154,11 +156,16 @@ export function OrderDetail({
             </div>
             <div>
               <dt>Payment method</dt>
-              <dd>
-                {order.payment_method === "cod" ? "Cash on delivery" : "Arrange with the store"}
-              </dd>
+              <dd>{paymentMethodLabel(order.payment_method)}</dd>
             </div>
           </dl>
+          {order.payment_method === "card" && (
+            <CardPaymentControl
+              reference={order.reference}
+              status={order.status}
+              paymentStatus={order.payment_status}
+            />
+          )}
           <p className="order-summary-note">
             <ShieldCheck aria-hidden="true" size={16} />
             Order and payment statuses are tracked separately.

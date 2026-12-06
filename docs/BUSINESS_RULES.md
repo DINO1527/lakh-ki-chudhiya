@@ -1,5 +1,7 @@
 # Business invariants (PROJECT_SPEC sections 8–11 authoritative)
 
+Owner payment amendment (2026-12-03): new checkout accepts `cod` or `card` only. The manual/seller choice is retired for new orders; old order snapshots remain readable. WhatsApp is optional support. COD requires the store and every selected product to allow it, plus the optional store total cap; no WhatsApp number is needed. Card payment requires owner enablement, secured matching-environment provider configuration and verification. Confirmation reserves stock before card charging. In-flight card attempts freeze fee/cancellation; only verified payment permits dispatch. Gateway success never confirms delivery. See [PAYMENTS.md](PAYMENTS.md) and ADR 0010.
+
 | Area | Required invariant |
 |---|---|
 | Catalogue | Draft/archive hidden from public queries, media, sitemap and search; authenticated preview only |

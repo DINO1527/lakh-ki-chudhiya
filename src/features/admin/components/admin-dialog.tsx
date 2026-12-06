@@ -22,6 +22,7 @@ export function AdminDialog({
   triggerClassName = "admin-button admin-button--secondary",
   triggerAriaLabel,
   eyebrow = "Workspace action",
+  closeOnSubmit = true,
 }: Readonly<{
   triggerLabel: string;
   title: string;
@@ -30,22 +31,24 @@ export function AdminDialog({
   triggerClassName?: string;
   triggerAriaLabel?: string;
   eyebrow?: string;
+  closeOnSubmit?: boolean;
 }>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const ActionIcon = triggerLabel.startsWith("Adjust")
-    ? ArrowUpDown
-    : triggerLabel.includes("elivery") || triggerLabel === "Dispatch"
-      ? Truck
-      : triggerLabel.includes("payment")
-        ? Wallet
-        : triggerLabel.includes("Refund")
-          ? ReceiptText
-          : triggerLabel.startsWith("Inspect")
-            ? PackageCheck
-            : triggerLabel.startsWith("Confirm")
-              ? Check
-              : null;
+  const ActionIcon =
+    triggerLabel.startsWith("Update") || triggerLabel.startsWith("Adjust")
+      ? ArrowUpDown
+      : triggerLabel.includes("elivery") || triggerLabel === "Dispatch"
+        ? Truck
+        : triggerLabel.includes("payment")
+          ? Wallet
+          : triggerLabel.includes("Refund")
+            ? ReceiptText
+            : triggerLabel.startsWith("Inspect")
+              ? PackageCheck
+              : triggerLabel.startsWith("Confirm")
+                ? Check
+                : null;
 
   return (
     <>
@@ -69,6 +72,13 @@ export function AdminDialog({
         className="admin-dialog"
         onClick={(event) => {
           if (event.target === event.currentTarget) dialogRef.current?.close();
+        }}
+        onSubmit={(event) => {
+          if (!closeOnSubmit || !(event.target instanceof HTMLFormElement)) return;
+          dialogRef.current
+            ?.querySelectorAll<HTMLDialogElement>("dialog[open]")
+            .forEach((nestedDialog) => nestedDialog.close());
+          dialogRef.current?.close();
         }}
         ref={dialogRef}
       >
