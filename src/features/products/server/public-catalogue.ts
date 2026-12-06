@@ -25,6 +25,7 @@ type ProductRow = Pick<
   | "set_count"
   | "delivery_fee_minor"
   | "sort_order"
+  | "reviews_enabled"
 > & { published_at?: string | null };
 
 type CollectionRow = Pick<
@@ -52,7 +53,6 @@ type PublicMediaRow = {
   sort_order: number;
 };
 
-type PublicReviewRow = { product_id: string; rating: number };
 type LowStockRow = {
   product_id: string;
   variant_id: string;
@@ -96,7 +96,7 @@ const PUBLIC_MEDIA_QUERY_LIMIT = 5_000;
 const PRODUCT_IMAGES_PER_PRODUCT = 20;
 const COLLECTION_IMAGES_PER_COLLECTION = 20;
 const PRODUCT_SELECT =
-  "id, slug, title, description, material, care_instructions, set_count, delivery_fee_minor, sort_order";
+  "id, slug, title, description, material, care_instructions, set_count, delivery_fee_minor, sort_order, reviews_enabled";
 const LATEST_PRODUCTS_LIMIT = 12;
 
 const COLLECTION_SELECT = "id, slug, name, description, sort_order";
@@ -438,94 +438,89 @@ export async function getPublicProductBySlug(
 export async function getRelatedPublicProducts(
   product: PublicProduct,
 ): Promise<readonly PublicProduct[]> {
-  const result = await getPublicShopPage({
-    search: "",
-    collectionSlug: product.collections[0]?.slug ?? "",
-    sizeCode: "",
-    sort: "featured",
-    page: 1,
-  });
-  if (result.status !== "ready") return [];
-  const related = result.data.products.filter((item) => item.id !== product.id).slice(0, 4);
-  if (related.length > 0 || !product.collections.length) return related;
-  const latest = await getLatestPublicProducts(5);
-  return latest.status === "ready"
-    ? latest.data
-        .filter(
-          (item) => item.id !== product.id && item.variants.some((variant) => variant.isAvailable),
-        )
-        .slice(0, 4)
-    : [];
-}
-
-export async function getPublicProductsByIds(
-  productIds: readonly string[],
-): Promise<PublicQueryResult<readonly PublicProduct[]>> {
-  if (!isSupabaseServerConfigured()) return { status: "unconfigured" };
-  const ids = [...new Set(productIds.filter((id) => UUID_PATTERN.test(id)))].slice(0, 20);
-  if (ids.length === 0) return { status: "ready", data: [] };
-
+  if (!isSupabaseServerConfigured() || !UUID_PATTERN.test(product.id)) return [];
   const supabase = await createSupabaseServerClient();
-  const { data, error, count } = await supabase
-    .from("products")
-    .select(PRODUCT_SELECT, { count: "exact" })
-    .in("id", ids)
-    .eq("status", "published")
-    .limit(ids.length);
-
-  if (error || (count ?? 0) > ids.length) return { status: "error" };
-  const productsResult = await loadPublicProducts(supabase, (data ?? []) as ProductRow[], [], 1);
-  return productsResult.status === "ready" ? productsResult : { status: "error" };
+  const collectionId = product.collections[0]?.id ?? null;
+  let result = await supabase.rpc("get_related_product_ids", {
+    p_product_id: product.id,
+    p_collection_id: collectionId,
+  });
+  if (result.error) return [];
+  if (!result.data?.length && collectionId) {
+    result = await supabase.rpc("get_related_product_ids", {
+      p_product_id: product.id,
+      p_collection_id: null,
+    });
+  }
+  if (result.error || !result.data?.length) return [];
+  const ids = result.data.map((row) => row.product_id);
+  const [{ data, error }, offers] = await Promise.all([
+    supabase
+      .from("products")
+      .select(PRODUCT_SELECT)
+      .in("id", ids)
+      .eq("status", "published")
+      .order("sort_order")
+      .order("title")
+      .order("id")
+      .limit(4),
+    loadActiveStorefrontOffers(supabase, 12),
+  ]);
+  if (error || offers.status !== "ready") return [];
+  const loaded = await loadPublicProducts(supabase, (data ?? []) as ProductRow[], offers.data, 1);
+  return loaded.status === "ready" ? loaded.data : [];
 }
 
-async function loadPublicProducts(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  rows: readonly ProductRow[],
-  offers: readonly PublicStorefrontOffer[] = [],
-  imagesPerProduct = PRODUCT_IMAGES_PER_PRODUCT,
-): Promise<PublicProductLoadResult> {
-  if (rows.length === 0) return { status: "ready", data: [] };
+type PublicProductAssets = {
+  variantsByProductId: Map<string, ProductVariant[]>;
+  imagesByProductId: Map<string, PublicImage[]>;
+};
 
-  const productIds = rows.map((row) => row.id);
+// Shared bounded asset read; does not load reviews, offers, collections or filter metadata.
+async function loadPublicProductAssets(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  productIds: readonly string[],
+  imagesPerProduct: number,
+): Promise<PublicQueryResult<PublicProductAssets>> {
+  if (!productIds.length)
+    return {
+      status: "ready",
+      data: { variantsByProductId: new Map(), imagesByProductId: new Map() },
+    };
   const mediaLimit = Math.min(
     PUBLIC_MEDIA_QUERY_LIMIT,
     productIds.length * PRODUCT_IMAGES_PER_PRODUCT,
   );
-  const [variantsResult, linksResult, mediaResult] = await Promise.all([
+  const [variantsResult, mediaResult] = await Promise.all([
     supabase
       .from("product_variants")
       .select(VARIANT_SELECT, { count: "exact" })
       .in("product_id", productIds)
+      // Public RLS filters active variants; anon cannot SELECT/filter the private is_active column.
       .order("size_code", { ascending: true, nullsFirst: true })
-      .limit(1_000),
-    supabase
-      .from("product_collections")
-      .select("product_id, collection_id", { count: "exact" })
-      .in("product_id", productIds)
-      .limit(1_000),
-    supabase
-      .from("product_media")
-      .select("id, product_id, storage_path, alt_text, sort_order", { count: "exact" })
-      .in("product_id", productIds)
-      .eq("media_type", "image")
-      .eq("status", "published")
-      .order("product_id", { ascending: true })
-      .order("sort_order", { ascending: true })
-      .order("id", { ascending: true })
-      .limit(mediaLimit),
+      .limit(1000),
+    imagesPerProduct === 1
+      ? supabase
+          .rpc("get_public_product_covers", { p_product_ids: [...productIds] })
+          .then(({ data, error }) => ({ data, error, count: data?.length ?? 0 }))
+      : supabase
+          .from("product_media")
+          .select("id, product_id, storage_path, alt_text, sort_order", { count: "exact" })
+          .in("product_id", productIds)
+          .eq("media_type", "image")
+          .eq("status", "published")
+          .order("product_id")
+          .order("sort_order")
+          .order("id")
+          .limit(mediaLimit),
   ]);
-
   if (
     variantsResult.error ||
-    linksResult.error ||
     mediaResult.error ||
-    (variantsResult.count ?? 0) > 1_000 ||
-    (linksResult.count ?? 0) > 1_000 ||
+    (variantsResult.count ?? 0) > 1000 ||
     (mediaResult.count ?? 0) > mediaLimit
-  ) {
+  )
     return { status: "error" };
-  }
-
   const mediaRows = takeMediaPerOwner(
     (mediaResult.data ?? []) as PublicMediaRow[],
     (row) => row.product_id,
@@ -533,8 +528,8 @@ async function loadPublicProducts(
   );
   const signedImages = await signPublicImages(supabase, mediaRows);
   if (!signedImages) return { status: "error" };
-  const mediaById = new Map(mediaRows.map((row) => [row.id, row]));
   const imagesByProductId = new Map<string, PublicImage[]>();
+  const mediaById = new Map(mediaRows.map((row) => [row.id, row]));
   for (const image of signedImages) {
     const productId = mediaById.get(image.id)?.product_id;
     if (!productId) continue;
@@ -542,68 +537,6 @@ async function loadPublicProducts(
     images.push(image);
     imagesByProductId.set(productId, images);
   }
-
-  const links = (linksResult.data ?? []) as ProductCollectionRow[];
-  const collectionIds = [...new Set(links.map((link) => link.collection_id))];
-  const collectionsResult =
-    collectionIds.length > 0
-      ? await supabase
-          .from("collections")
-          .select(COLLECTION_SELECT, { count: "exact" })
-          .in("id", collectionIds)
-          .eq("status", "published")
-          .order("sort_order", { ascending: true })
-          .limit(COLLECTION_QUERY_LIMIT)
-      : null;
-
-  if (collectionsResult?.error || (collectionsResult?.count ?? 0) > COLLECTION_QUERY_LIMIT) {
-    return { status: "error" };
-  }
-
-  const [reviewSettingsResult, lowStockResult] = await Promise.all([
-    supabase.from("products").select("id, reviews_enabled").in("id", productIds),
-    supabase.rpc("get_public_low_stock_variants", { p_product_ids: productIds }),
-  ]);
-  const reviewSettings =
-    reviewSettingsResult.error &&
-    !["PGRST204", "42703", "42501"].includes(reviewSettingsResult.error.code ?? "")
-      ? new Map<string, boolean>()
-      : new Map(
-          (reviewSettingsResult.data ?? []).map((product) => [product.id, product.reviews_enabled]),
-        );
-  if (
-    reviewSettingsResult.error &&
-    !["PGRST204", "42703", "42501"].includes(reviewSettingsResult.error.code ?? "")
-  ) {
-    return { status: "error" };
-  }
-
-  const reviewProductIds = rows
-    .filter((product) => reviewSettings.get(product.id) !== false)
-    .map((product) => product.id);
-  const reviewSummaryResult = reviewProductIds.length
-    ? await supabase
-        .from("product_reviews")
-        .select("product_id, rating", { count: "exact" })
-        .in("product_id", reviewProductIds)
-        .eq("status", "approved")
-        .limit(5_000)
-    : { data: [], count: 0, error: null };
-  const reviewRows =
-    reviewSummaryResult.error || (reviewSummaryResult.count ?? 0) > 5_000
-      ? []
-      : ((reviewSummaryResult.data ?? []) as PublicReviewRow[]);
-  const reviewSummary = summarizeProductReviews(reviewRows);
-
-  const lowStockByProductId = new Map<string, LowStockRow[]>();
-  if (!lowStockResult.error) {
-    for (const row of (lowStockResult.data ?? []) as LowStockRow[]) {
-      const current = lowStockByProductId.get(row.product_id) ?? [];
-      current.push(row);
-      lowStockByProductId.set(row.product_id, current);
-    }
-  }
-
   const variantsByProductId = new Map<string, ProductVariant[]>();
   for (const row of (variantsResult.data ?? []) as ProductVariantRow[]) {
     const variants = variantsByProductId.get(row.product_id) ?? [];
@@ -616,27 +549,116 @@ async function loadPublicProducts(
     });
     variantsByProductId.set(row.product_id, variants);
   }
+  return { status: "ready", data: { variantsByProductId, imagesByProductId } };
+}
 
+export async function getPublicCartPreviews(productIds: readonly string[]): Promise<
+  PublicQueryResult<
+    readonly {
+      id: string;
+      slug: string;
+      setCount: number;
+      images: readonly PublicImage[];
+      variants: readonly ProductVariant[];
+    }[]
+  >
+> {
+  if (!isSupabaseServerConfigured()) return { status: "unconfigured" };
+  const ids = [...new Set(productIds.filter((id) => UUID_PATTERN.test(id)))].slice(0, 20);
+  if (!ids.length) return { status: "ready", data: [] };
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, slug, set_count")
+    .in("id", ids)
+    .eq("status", "published")
+    .limit(ids.length);
+  if (error) return { status: "error" };
+  const rows = data ?? [];
+  const assets = await loadPublicProductAssets(
+    supabase,
+    rows.map((row) => row.id),
+    1,
+  );
+  if (assets.status !== "ready") return { status: "error" };
+  return {
+    status: "ready",
+    data: rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      setCount: row.set_count,
+      images: assets.data.imagesByProductId.get(row.id) ?? [],
+      variants: assets.data.variantsByProductId.get(row.id) ?? [],
+    })),
+  };
+}
+
+async function loadPublicProducts(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  rows: readonly ProductRow[],
+  offers: readonly PublicStorefrontOffer[] = [],
+  imagesPerProduct = PRODUCT_IMAGES_PER_PRODUCT,
+): Promise<PublicProductLoadResult> {
+  if (!rows.length) return { status: "ready", data: [] };
+  const productIds = rows.map((row) => row.id);
+  const reviewIds = rows.filter((row) => row.reviews_enabled).map((row) => row.id);
+  const [assets, linksResult, summaries, lowStockResult] = await Promise.all([
+    loadPublicProductAssets(supabase, productIds, imagesPerProduct),
+    supabase
+      .from("product_collections")
+      .select("product_id, collection_id", { count: "exact" })
+      .in("product_id", productIds)
+      .limit(1000),
+    reviewIds.length
+      ? supabase.rpc("get_public_review_summaries", { p_product_ids: reviewIds })
+      : Promise.resolve({ data: [], error: null }),
+    supabase.rpc("get_public_low_stock_variants", { p_product_ids: productIds }),
+  ]);
+  // A failed aggregate is not a truthful zero-rating result.
+  if (
+    assets.status !== "ready" ||
+    linksResult.error ||
+    (linksResult.count ?? 0) > 1000 ||
+    summaries.error
+  )
+    return { status: "error" };
+  const links = (linksResult.data ?? []) as ProductCollectionRow[];
+  const collectionIds = [...new Set(links.map((link) => link.collection_id))];
+  const collections = collectionIds.length
+    ? await supabase
+        .from("collections")
+        .select(COLLECTION_SELECT, { count: "exact" })
+        .in("id", collectionIds)
+        .eq("status", "published")
+        .order("sort_order")
+        .limit(COLLECTION_QUERY_LIMIT)
+    : null;
+  if (collections?.error || (collections?.count ?? 0) > COLLECTION_QUERY_LIMIT)
+    return { status: "error" };
   const collectionById = new Map(
-    (collectionsResult?.data ?? []).map((row) => [
-      row.id,
-      toPublicCollection(row as CollectionRow),
-    ]),
+    (collections?.data ?? []).map((row) => [row.id, toPublicCollection(row as CollectionRow)]),
   );
   const collectionsByProductId = new Map<string, PublicCollection[]>();
   for (const link of links) {
     const collection = collectionById.get(link.collection_id);
     if (!collection) continue;
-    const productCollections = collectionsByProductId.get(link.product_id) ?? [];
-    productCollections.push(collection);
-    collectionsByProductId.set(link.product_id, productCollections);
+    const current = collectionsByProductId.get(link.product_id) ?? [];
+    current.push(collection);
+    collectionsByProductId.set(link.product_id, current);
   }
-
+  const reviewSummary = new Map((summaries.data ?? []).map((row) => [row.product_id, row]));
+  const lowStockByProductId = new Map<string, LowStockRow[]>();
+  if (!lowStockResult.error)
+    for (const row of (lowStockResult.data ?? []) as LowStockRow[]) {
+      const current = lowStockByProductId.get(row.product_id) ?? [];
+      current.push(row);
+      lowStockByProductId.set(row.product_id, current);
+    }
   return {
     status: "ready",
     data: rows.map((row) => {
       const productCollections = collectionsByProductId.get(row.id) ?? [];
-      const images = imagesByProductId.get(row.id) ?? [];
+      const summary = reviewSummary.get(row.id);
       return {
         id: row.id,
         slug: row.slug,
@@ -646,48 +668,27 @@ async function loadPublicProducts(
         careInstructions: row.care_instructions,
         setCount: row.set_count,
         deliveryFeeMinor: row.delivery_fee_minor,
-        reviewsEnabled: reviewSettings.get(row.id) ?? true,
-        averageRating: reviewSummary.get(row.id)?.averageRating ?? 0,
-        reviewCount: reviewSummary.get(row.id)?.reviewCount ?? 0,
+        reviewsEnabled: row.reviews_enabled,
+        averageRating: Number(summary?.average_rating ?? 0),
+        reviewCount: Number(summary?.review_count ?? 0),
         lowStockVariants: (lowStockByProductId.get(row.id) ?? []).map((variant) => ({
           variantId: variant.variant_id,
           sizeCode: variant.size_code,
           availableSets: variant.available_quantity,
         })),
         sortOrder: row.sort_order,
-        images,
+        images: assets.data.imagesByProductId.get(row.id) ?? [],
+        variants: assets.data.variantsByProductId.get(row.id) ?? [],
+        collections: productCollections,
         offers: offers.filter(
           (offer) =>
             (offer.targetType === "product" && offer.targetSlug === row.slug) ||
             (offer.targetType === "collection" &&
               productCollections.some((collection) => collection.slug === offer.targetSlug)),
         ),
-        collections: productCollections,
-        variants: variantsByProductId.get(row.id) ?? [],
       };
     }),
   };
-}
-
-function summarizeProductReviews(
-  reviews: readonly PublicReviewRow[],
-): Map<string, { averageRating: number; reviewCount: number }> {
-  const totals = new Map<string, { ratingTotal: number; reviewCount: number }>();
-  for (const review of reviews) {
-    const current = totals.get(review.product_id) ?? { ratingTotal: 0, reviewCount: 0 };
-    current.ratingTotal += review.rating;
-    current.reviewCount += 1;
-    totals.set(review.product_id, current);
-  }
-  return new Map(
-    [...totals].map(([productId, value]) => [
-      productId,
-      {
-        averageRating: Math.round((value.ratingTotal / value.reviewCount) * 10) / 10,
-        reviewCount: value.reviewCount,
-      },
-    ]),
-  );
 }
 
 async function loadActiveStorefrontOffers(
@@ -815,7 +816,7 @@ function takeMediaPerOwner(
 
 const reusePublishedMediaUrls = createPublishedMediaUrlCache();
 
-async function signPublicImages(
+export async function signPublicImages(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   rows: readonly PublicMediaRow[],
 ): Promise<PublicImage[] | null> {

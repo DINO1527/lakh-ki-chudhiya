@@ -133,47 +133,31 @@ async function saveProductDetails(
   }
 
   const { supabase } = await requireStaff();
-  const { error: reviewSettingsError } = await supabase
+  const { data: currentProduct, error: readError } = await supabase
     .from("products")
-    .select("reviews_enabled")
+    .select("sort_order")
     .eq("id", productId)
     .maybeSingle();
-  const reviewSettingMissing = ["PGRST204", "42703", "42501"].includes(
-    reviewSettingsError?.code ?? "",
-  );
-  if (reviewSettingsError && !reviewSettingMissing) {
-    logAdminActionFailure("updateProductReviewSetting", "products", reviewSettingsError.code);
+  if (readError || !currentProduct) {
+    logAdminActionFailure("readProductForSave", "products", readError?.code);
     redirectToProductEditor(productId, currentSection, "error=save");
   }
-
-  const productFields = {
-    title,
-    slug,
-    description,
-    material,
-    care_instructions: careInstructions,
-    set_count: setCount,
-    delivery_fee_minor: deliveryFeeMinor,
-    cod_enabled: codEnabled,
-  };
-  const { error } = reviewSettingsError
-    ? await supabase.from("products").update(productFields).eq("id", productId)
-    : await supabase
-        .from("products")
-        .update({ ...productFields, reviews_enabled: reviewsEnabled })
-        .eq("id", productId);
-
-  if (error) {
-    logAdminActionFailure("updateProduct", "products", error.code);
-    redirectToProductEditor(productId, currentSection, "error=save");
-  }
-  const { error: orderError } = await supabase.rpc("move_product_display_order", {
+  const { error } = await supabase.rpc("save_product_details", {
     p_product_id: productId,
-    p_sort_order: sortOrder,
+    p_title: title,
+    p_slug: slug,
+    p_description: description,
+    p_material: material,
+    p_care_instructions: careInstructions,
+    p_set_count: setCount,
+    p_delivery_fee_minor: deliveryFeeMinor,
+    p_cod_enabled: codEnabled,
+    p_reviews_enabled: reviewsEnabled,
+    p_sort_order: currentProduct.sort_order === sortOrder ? null : sortOrder,
   });
-  if (orderError) {
-    logAdminActionFailure("moveProductDisplayOrder", "products", orderError.code);
-    redirectToProductEditor(productId, currentSection, "error=order");
+  if (error) {
+    logAdminActionFailure("saveProductDetails", "products", error.code);
+    redirectToProductEditor(productId, currentSection, "error=save");
   }
   revalidateCatalogue(productId);
   redirectToProductEditor(productId, nextSection, "saved=1");

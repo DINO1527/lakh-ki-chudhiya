@@ -1,10 +1,12 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 
 export type StaffRole = "owner" | "staff";
 
-export async function requireStaff(roles: readonly StaffRole[] = ["owner", "staff"]) {
+// Request-scoped React memoization; never share a staff identity across requests.
+const getStaffSession = cache(async () => {
   if (!isSupabaseServerConfigured()) redirect("/admin/login?error=setup");
 
   const supabase = await createSupabaseServerClient();
@@ -19,7 +21,12 @@ export async function requireStaff(roles: readonly StaffRole[] = ["owner", "staf
     .maybeSingle();
 
   if (membershipError || !membership) redirect("/admin/login?error=unauthorized");
-  if (!roles.includes(membership.role)) redirect("/admin?error=forbidden");
 
   return { supabase, user: userData.user, role: membership.role };
+});
+
+export async function requireStaff(roles: readonly StaffRole[] = ["owner", "staff"]) {
+  const session = await getStaffSession();
+  if (!roles.includes(session.role)) redirect("/admin?error=forbidden");
+  return session;
 }
