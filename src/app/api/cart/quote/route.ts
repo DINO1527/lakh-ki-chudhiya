@@ -1,7 +1,7 @@
 import { getPayHereConfig } from "@/features/payments/server/payhere";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { jsonError, parseCartRequest } from "@/features/cart/server/request-validation";
-import { getPublicProductsByIds } from "@/features/products/server/public-catalogue";
+import { getPublicCartPreviews } from "@/features/products/server/public-catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
     const productId = (item as Record<string, unknown>).product_id;
     return typeof productId === "string" ? [productId] : [];
   });
-  const productResult = await getPublicProductsByIds(productIds);
+  const productResult = await getPublicCartPreviews(productIds);
   const productsById = new Map(
     productResult.status === "ready"
       ? productResult.data.map((product) => [product.id, product])

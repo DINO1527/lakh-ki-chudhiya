@@ -36,7 +36,7 @@ await check("shop and in-page collection filters", async () => {
   if (
     !shop.response.ok ||
     !shop.html.includes('id="shop-title"') ||
-    !shop.html.includes("A set for your story") ||
+    !shop.html.includes("The bangle edit.") ||
     !shop.html.includes('id="catalogue-collection"') ||
     shop.html.toLowerCase().includes("the catalogue is unavailable")
   ) {
@@ -128,6 +128,12 @@ await check("Anonymous admin and account route protection", async () => {
       const location = response.headers.get("location");
       const redirectPath = location ? new URL(location, baseUrl).pathname : "";
       const html = await response.text();
+      const streamedLocation = html.match(
+        /<meta\b[^>]*id="__next-page-redirect"[^>]*content="\d+;url=([^"]+)"/i,
+      )?.[1];
+      const streamedPath = streamedLocation ? new URL(streamedLocation, baseUrl).pathname : "";
+      const streamedLoginRedirect =
+        streamedPath.startsWith("/admin/login") || streamedPath.startsWith("/account/login");
       const loginRedirect =
         [301, 302, 303, 307, 308].includes(response.status) &&
         (redirectPath.startsWith("/admin/login") || redirectPath.startsWith("/account/login"));
@@ -144,8 +150,8 @@ await check("Anonymous admin and account route protection", async () => {
       return {
         path,
         status: response.status,
-        redirectPath,
-        protected: loginRedirect || denied || protectedByPage,
+        redirectPath: redirectPath || streamedPath,
+        protected: loginRedirect || streamedLoginRedirect || denied || protectedByPage,
         privatePageContent,
       };
     }),

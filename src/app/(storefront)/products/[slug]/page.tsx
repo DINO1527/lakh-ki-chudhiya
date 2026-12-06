@@ -112,7 +112,11 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
 
           <div className="product-detail__purchase-card">
             {product.variants.length > 0 ? (
-              <VariantPicker variants={product.variants} />
+              <VariantPicker
+                productId={product.id}
+                productTitle={product.title}
+                variants={product.variants}
+              />
             ) : (
               <p className="product-detail__availability" role="status">
                 Available sizes are being confirmed.

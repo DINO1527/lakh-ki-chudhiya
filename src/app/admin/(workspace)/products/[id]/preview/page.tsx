@@ -1,3 +1,4 @@
+import { signPrivateMedia } from "@/features/admin/server/sign-private-media";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -43,14 +44,7 @@ export default async function PrivateProductPreviewPage({
     ]);
 
   if (!productResult.data) notFound();
-  const media = await Promise.all(
-    (mediaResult.data ?? []).map(async (item) => {
-      const { data } = await supabase.storage
-        .from("product-media")
-        .createSignedUrl(item.storage_path, 300);
-      return { ...item, signedUrl: data?.signedUrl ?? null };
-    }),
-  );
+  const media = await signPrivateMedia(supabase, mediaResult.data ?? []);
   const collectionIds = new Set((linksResult.data ?? []).map((link) => link.collection_id));
   const collections = (collectionsResult.data ?? []).filter((collection) =>
     collectionIds.has(collection.id),
@@ -74,7 +68,8 @@ export default async function PrivateProductPreviewPage({
       variantsResult.error ||
       mediaResult.error ||
       collectionsResult.error ||
-      linksResult.error ? (
+      linksResult.error ||
+      media.some((item) => !item.signedUrl) ? (
         <AdminNotice tone="error">Some preview details could not be loaded.</AdminNotice>
       ) : null}
       <article className="admin-preview">
