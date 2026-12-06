@@ -983,3 +983,6 @@ Brand/logo, product photos/models, size chart, LKR prices, inventory, verified W
 - Browser visual/interaction acceptance is NOT VERIFIED: two in-app browser attempts timed out (initial navigation, then computer-use service_info). No screenshots, scroll FPS, physical devices, caret-browsing, keyboard/back-to-top activation, actual reduced-motion/slow-motion playback, responsive overflow/contrast/axe, slow-network first visits, authenticated gallery behaviour or browser cache hit evidence is claimed. Source values and response markup were inspected. Worker runtime preview was not run, consistent with docs/DEPLOYMENT.md's owner preference; no stage/release exit gate marked complete.
 
 - Final recheck: pnpm cf:build also passed after the footer streaming revision, including Next TypeScript and OpenNext worker generation. Restored build-generated next-env.d.ts to its original dev-type import paths. The task-started local production server on 3014 was stopped; existing preview processes were preserved. No browser visual or Worker runtime acceptance was added.
+
+### Homepage sculpture follow-up
+The two hero poses now share one reversible scroll timeline. The final turn finishes while the sculpture is still visible. The burgundy scene stays opaque as Collections scrolls over it, including on phones. No section pin or extra scroll distance was added.
