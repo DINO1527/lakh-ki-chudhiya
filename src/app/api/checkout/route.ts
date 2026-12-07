@@ -103,7 +103,8 @@ async function handleCheckout(request: Request): Promise<Response> {
     variant_id: variantId,
     quantity,
   }));
-  const { data, error } = await supabase.rpc("create_order_with_quote", {
+  const { data, error } = await supabase.rpc("create_district_order", {
+    p_district_code: body.deliveryDistrict!,
     p_items: itemPayload,
     p_idempotency_key: body.idempotencyKey,
     p_customer_name: body.customerName.trim(),
@@ -121,7 +122,11 @@ async function handleCheckout(request: Request): Promise<Response> {
 
   if (error) {
     if (error.code === "P0001") {
-      const { data: quoteData } = await supabase.rpc("quote_cart", { p_items: itemPayload });
+      const { data: quoteData } = await supabase.rpc("quote_delivery_cart", {
+        p_items: itemPayload,
+        p_district_code: body.deliveryDistrict,
+        p_payment_method: body.paymentMethod,
+      });
       return Response.json(
         { error: "price_changed", quote: asCartQuote(quoteData) },
         { status: 409, headers: { "Cache-Control": "private, no-store" } },
@@ -170,6 +175,7 @@ function isCheckoutBody(value: unknown): value is CheckoutBody {
     "customerPhone",
     "deliveryAddress",
     "deliveryCity",
+    "deliveryDistrict",
     "deliveryPostalCode",
     "deliveryNote",
   ] as const;

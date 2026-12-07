@@ -59,11 +59,18 @@ export async function setOrderDeliveryFee(formData: FormData): Promise<never> {
     redirect(adminOrderResultHref(formData, "error", "invalid"));
 
   const { supabase } = await requireStaff();
-  const { error } = await supabase.rpc("set_order_delivery_fee", {
-    p_order_id: orderId,
-    p_delivery_fee_minor: feeMinor,
-    p_reason: reason,
-  });
+  const { error } = await supabase.rpc(
+    formData.get("district_order") === "1"
+      ? "set_order_delivery_surcharge"
+      : "set_order_delivery_fee",
+    {
+      p_order_id: orderId,
+      ...(formData.get("district_order") === "1"
+        ? { p_extra_minor: feeMinor }
+        : { p_delivery_fee_minor: feeMinor }),
+      p_reason: reason,
+    },
+  );
   if (error) {
     logAdminActionFailure("setOrderDeliveryFee", "orders", error.code);
     redirect(

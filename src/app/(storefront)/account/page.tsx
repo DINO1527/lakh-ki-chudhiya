@@ -27,9 +27,12 @@ export default async function AccountPage({
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase
-      .from("customer_default_addresses")
+      .from("customer_addresses")
       .select("address, city")
       .eq("user_id", user.id)
+      .order("is_default", { ascending: false })
+      .order("updated_at", { ascending: false })
+      .limit(1)
       .maybeSingle(),
     supabase
       .from("orders")

@@ -24,6 +24,7 @@ const details = {
   customerPhone: "0771234567",
   deliveryAddress: "1 Fixture Lane",
   deliveryCity: "Colombo",
+  deliveryDistrict: "colombo",
   deliveryPostalCode: "",
   deliveryNote: "",
   confirmedSubtotalMinor: 10000,
@@ -49,7 +50,7 @@ describe("card/COD checkout boundary", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.rpc).toHaveBeenCalledWith(
-      "create_order_with_quote",
+      "create_district_order",
       expect.objectContaining({
         p_payment_method: "cod",
         p_guest_access_hash: null,

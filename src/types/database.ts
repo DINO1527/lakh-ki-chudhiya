@@ -1,3 +1,4 @@
+import type { District, SavedAddress } from "@/features/delivery/domain/types";
 // Keep in sync with the checked-in catalogue migration. Replace with
 // `supabase gen types typescript` output when the approved CLI is available.
 type RelationshipDefinition = {
@@ -69,6 +70,16 @@ type Json = string | number | boolean | null | { [key: string]: Json | undefined
 export type Database = {
   public: {
     Tables: {
+      delivery_rate_events: TableDefinition<{
+        id: string;
+        district_code: string;
+        actor_id: string | null;
+        previous_rate: Json;
+        new_rate: Json;
+        created_at: string;
+      }>;
+      delivery_districts: TableDefinition<District>;
+      customer_addresses: TableDefinition<SavedAddress>;
       stage0_smoke: TableDefinition<{
         id: string;
         label: string;
@@ -92,6 +103,7 @@ export type Database = {
         material: string;
         care_instructions: string;
         set_count: number;
+        average_set_weight_grams: number | null;
         delivery_fee_minor: number | null;
         cod_enabled: boolean;
         reviews_enabled: boolean;
@@ -277,6 +289,12 @@ export type Database = {
         customer_email: string;
         customer_phone: string;
         delivery_address: string;
+        district_code: string | null;
+        district_name_snapshot: string | null;
+        shipment_weight_grams: number | null;
+        base_delivery_fee_minor: number | null;
+        cod_fee_minor: number;
+        additional_delivery_review: boolean;
         delivery_city: string;
         delivery_postal_code: string;
         delivery_note: string;
@@ -308,6 +326,7 @@ export type Database = {
         unit_price_minor: number;
         quantity: number;
         set_count_snapshot: number;
+        set_weight_grams_snapshot: number | null;
         line_total_minor: number;
         created_at: string;
       }>;
@@ -365,6 +384,53 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      set_order_delivery_surcharge: {
+        Args: { p_order_id: string; p_extra_minor: number; p_reason: string };
+        Returns: undefined;
+      };
+      quote_delivery_cart: {
+        Args: { p_items: Json; p_district_code?: string | null; p_payment_method?: string };
+        Returns: Json;
+      };
+      create_district_order: {
+        Args: Database["public"]["Functions"]["create_order_with_quote"]["Args"] & {
+          p_district_code: string;
+        };
+        Returns: Json;
+      };
+      save_product_shipping_details: {
+        Args: Omit<
+          Database["public"]["Functions"]["save_product_details"]["Args"],
+          "p_delivery_fee_minor" | "p_cod_enabled"
+        > & { p_average_set_weight_grams: number };
+        Returns: undefined;
+      };
+      save_delivery_district: {
+        Args: {
+          p_code: string;
+          p_delivery_fee_minor: number;
+          p_cod_fee_minor: number;
+          p_included_weight_grams: number;
+          p_cod_enabled: boolean;
+          p_is_active: boolean;
+          p_expected_updated_at: string;
+        };
+        Returns: undefined;
+      };
+      save_customer_address: {
+        Args: {
+          p_id: string | null;
+          p_label: string;
+          p_recipient_name: string;
+          p_phone: string;
+          p_address: string;
+          p_city: string;
+          p_district_code: string;
+          p_postal_code: string;
+          p_is_default: boolean;
+        };
+        Returns: string;
+      };
       get_public_product_covers: {
         Args: { p_product_ids: string[] };
         Returns: {

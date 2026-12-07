@@ -22,6 +22,7 @@ export function getAdminNavigationGroups(isOwner: boolean): readonly AdminNaviga
       items: [
         { href: "/admin/orders", label: "Orders" },
         { href: "/admin/customers", label: "Customers" },
+        { href: "/admin/delivery", label: "Delivery" },
       ],
     },
     {
