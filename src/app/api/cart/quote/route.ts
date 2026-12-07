@@ -22,11 +22,28 @@ export async function POST(request: Request): Promise<Response> {
   if (!items || items.length === 0) return jsonError("Cart items are invalid.", 400);
 
   const supabase = await createSupabaseServerClient();
+  const requestBody = body as Record<string, unknown>;
+  let districtCode =
+    typeof requestBody.districtCode === "string" ? requestBody.districtCode.slice(0, 40) : null;
+  if (!Object.hasOwn(requestBody, "districtCode")) {
+    const { data: identity, error: identityError } = await supabase.auth.getUser();
+    if (identityError && identityError.name !== "AuthSessionMissingError")
+      return jsonError("Your saved address could not be checked.", 401);
+    if (identity.user) {
+      const { data: address, error: addressError } = await supabase
+        .from("customer_addresses")
+        .select("district_code")
+        .eq("user_id", identity.user.id)
+        .order("is_default", { ascending: false })
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (addressError) return jsonError("Your saved address could not be loaded.", 503);
+      districtCode = address?.district_code ?? null;
+    }
+  }
   const { data, error } = await supabase.rpc("quote_delivery_cart", {
-    p_district_code:
-      typeof (body as Record<string, unknown>).districtCode === "string"
-        ? String((body as Record<string, unknown>).districtCode).slice(0, 40)
-        : null,
+    p_district_code: districtCode,
     p_payment_method: (body as Record<string, unknown>).paymentMethod === "card" ? "card" : "cod",
     p_items: items.map(({ variantId, quantity }) => ({ variant_id: variantId, quantity })),
   });

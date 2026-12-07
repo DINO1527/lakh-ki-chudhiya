@@ -143,17 +143,12 @@ export function AccountProfileForm({
           <UserRound aria-hidden="true" size={20} />
           Personal details
         </legend>
-        <p className="account-panel-intro">How we can reach you about your orders.</p>
         {field("full_name", "Full name", "name", 120)}
         <div className="account-field">
           <label htmlFor="profile-email">
             Email address<span>Sign-in email</span>
           </label>
           <input id="profile-email" readOnly type="email" value={email} />
-          <p className="account-hint">
-            Your sign-in email is shown here for reference. Contact the store if you need help with
-            access.
-          </p>
         </div>
         {field("phone", "Phone number", "tel", 40, "tel")}
       </fieldset>

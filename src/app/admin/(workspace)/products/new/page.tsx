@@ -93,7 +93,7 @@ export default async function NewAdminProductPage({
           </div>
           <div className="admin-form">
             <label className="admin-field">
-              <span>Average weight per complete set (grams)</span>
+              <AdminFieldLabel icon={Package}>Packed set weight (g)</AdminFieldLabel>
               <input
                 required
                 name="average_set_weight_grams"
@@ -102,7 +102,7 @@ export default async function NewAdminProductPage({
                 max="1000000"
                 step="1"
               />
-              <small>Include the packaging allowance for one complete sellable set.</small>
+              <small>Average weight of one complete set, including packaging.</small>
             </label>
           </div>
 

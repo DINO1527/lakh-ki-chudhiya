@@ -6,14 +6,14 @@ export async function loadDistricts() {
   if (error) throw new Error("Delivery districts could not be loaded.");
   return data ?? [];
 }
-export async function loadAddresses() {
-  const s = await createSupabaseServerClient();
-  const { data: user } = await s.auth.getUser();
-  if (!user.user) return [];
+export async function loadAddresses(
+  s: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  userId: string,
+) {
   const { data, error } = await s
     .from("customer_addresses")
     .select("*")
-    .eq("user_id", user.user.id)
+    .eq("user_id", userId)
     .order("is_default", { ascending: false })
     .order("updated_at", { ascending: false })
     .limit(10);

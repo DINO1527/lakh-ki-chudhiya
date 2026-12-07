@@ -267,7 +267,11 @@ export default async function AdminOrdersPage({
                       order.status,
                     ) && (
                       <AdminDialog
-                        description="Enter the confirmed delivery amount and note how it was agreed."
+                        description={
+                          order.base_delivery_fee_minor !== null
+                            ? "Confirm any extra charge for this shipment."
+                            : "Set the agreed delivery charge."
+                        }
                         eyebrow="Order action"
                         title={`Set delivery · ${order.reference}`}
                         triggerLabel="Delivery fee"

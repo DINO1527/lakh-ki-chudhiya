@@ -54,3 +54,22 @@ Live HTTP quote checks passed normal/mixed/overweight orders, COD charged once, 
 The provided root .env.local used localhost:3001; the running project's ignored .env.local and .dev.vars now use localhost:3000 with the same verified UAT URL/publishable key. System services are preserved; project preview servers were stopped and restarted only on3000.
 
 Final follow-up checks:327 tests, lint, formatting, TypeScript/Cloudflare build, all8 Worker smoke checks and the full sample price/media matrix passed. The small Add-new-address reset and district revision fixes were included in that final build. Browser visual/form checks remain unverified because the CUA tool cannot initialise.
+
+## UI refinement and default-address pricing — 2026-12-07
+
+Before: district settings were 25 plain expandable form rows; address forms filled the account page; checkout used a long address dropdown and implementation descriptions. The bag did not request the preferred address's district. Order receipts showed a combined delivery amount alongside its components, making the fee look duplicated.
+
+After: searchable/filterable district summaries and focused editors; compact address cards, default badges, add/edit dialogs and removal confirmation; saved-address choices, grouped checkout fields, payment cards, clear save/pending/error actions, controlled summary image sizing and concise customer copy. Rate editing remains owner-only and address mutations remain customer-scoped. Product weight fields use the standard administration label. The order receipt displays delivery/COD/extra once each and omits shipment grams.
+
+The bag resolves the authenticated customer's default address (or most recently updated address when no default exists), selecting only district_code and limiting to one row. Checkout shares the same preference order and reuses the page's authenticated client/user for address loading. Explicit checkout district values, including an empty value, bypass default fallback. Every district/payment/cart change invalidates the displayed total until the matching quote returns. Aborted responses cannot restore stale totals. No schema changes or migrations are required for this UI pass.
+
+Cross-check in the local UAT preview:
+
+1. Open /account/profile. Add a labelled address with recipient, phone, street, city and district. Mark it default, save and reload. Check the card/default badge and saved details. Edit/cancel without saving, then test removal confirmation. Only saved changes should persist.
+2. Add one QA Sample X and one QA Sample Y to the bag. With the Colombo QA address as default, /cart and /checkout should show LKR1,000 items + LKR300 delivery = LKR1,300 total.
+3. At checkout select the Gampaha QA address. Recipient/address details should change and the total should refresh to LKR1,400 (1,000 items +350 delivery +50 COD). The old total must not remain actionable during refresh. Choosing Colombo again should return to1,300.
+4. Choose Use a new address. The district must clear and submission must wait for an address/delivery quote. Enter Gampaha and verify1,400 again. Save new address, reload and check that only one address was created; updating that address must reuse its ID.
+5. Open /admin/delivery as owner. Search/filter districts, edit a rate, cancel, then edit/save an approved test value and check the summary. Staff can view but cannot edit. Restore any test rate to its original QA value.
+6. Check sold-out X size2-6 and quantity above50 cannot be purchased. Six Y sets to Colombo should show the additional-delivery warning. No payment or dispatch is needed for these checks.
+7. Inspect /admin/orders for existing QA orders. Additional delivery is separate from the base/COD amount. Inspect an authorized order receipt: each charge appears once and displayed line amounts add to the total. A historical receipt retains its original address/rate snapshot.
+8. Check phone320/390px, tablet and desktop layouts, keyboard focus, Escape/backdrop/cancel behavior, errors and pending Save states. Browser visual/interactive acceptance remains pending because the CUA tool cannot initialize; source/HTTP/Worker tests do not replace these checks.

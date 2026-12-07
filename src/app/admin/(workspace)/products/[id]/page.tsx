@@ -411,7 +411,7 @@ export default async function AdminProductEditorPage({
               </label>
             </div>
             <label className="admin-field">
-              <span>Average weight per complete set (grams)</span>
+              <AdminFieldLabel icon={Package}>Packed set weight (g)</AdminFieldLabel>
               <input
                 required
                 name="average_set_weight_grams"
@@ -421,7 +421,7 @@ export default async function AdminProductEditorPage({
                 step="1"
                 defaultValue={product.average_set_weight_grams ?? ""}
               />
-              <small>Include the packaging allowance for one complete sellable set.</small>
+              <small>Average weight of one complete set, including packaging.</small>
             </label>
             <label className="admin-checkbox admin-checkbox--wide" id="product-reviews">
               <input

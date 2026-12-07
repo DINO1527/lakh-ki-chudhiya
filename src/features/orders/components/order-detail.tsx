@@ -11,7 +11,6 @@ import {
   MapPin,
   MessageCircle,
   Package,
-  ShieldCheck,
   Truck,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -27,6 +26,15 @@ export function OrderDetail({
   fromAccount,
   reviews,
 }: Readonly<{ order: OrderSummary; back: string; fromAccount: boolean; reviews: ReactNode }>) {
+  const extraDelivery =
+    order.base_delivery_fee_minor == null
+      ? 0
+      : Math.max(
+          0,
+          (order.delivery_fee_minor ?? 0) -
+            order.base_delivery_fee_minor -
+            (order.cod_fee_minor ?? 0),
+        );
   const presentation = orderPresentation(order.status);
   const StatusIcon =
     order.status === "delivered" ? CheckCircle2 : order.status === "dispatched" ? Truck : Clock3;
@@ -46,8 +54,7 @@ export function OrderDetail({
       </header>
       <div className="order-detail-heading">
         <p className="eyebrow">Your Lacora order</p>
-        <h1>Every detail, in one place.</h1>
-        <p>Saved items, delivery details and the latest update from the store.</p>
+        <h1>Order details</h1>
       </div>
       <div className="order-detail-grid">
         <section
@@ -114,7 +121,6 @@ export function OrderDetail({
             </span>
             <div>
               <h2 id="order-summary-title">Order summary</h2>
-              <p>Prices saved with this order</p>
             </div>
           </div>
           <dl className="order-price-breakdown">
@@ -129,43 +135,30 @@ export function OrderDetail({
               </div>
             )}
             <div>
-              <dt>Delivery and COD</dt>
+              <dt>
+                Delivery{order.district_name_snapshot ? " to " + order.district_name_snapshot : ""}
+              </dt>
               <dd>
-                {order.delivery_fee_minor === null
-                  ? "To be confirmed"
-                  : order.delivery_fee_minor === 0
-                    ? "Free"
-                    : formatLkrPrice(order.delivery_fee_minor)}
+                {order.base_delivery_fee_minor != null
+                  ? formatLkrPrice(order.base_delivery_fee_minor)
+                  : order.delivery_fee_minor == null
+                    ? "To be confirmed"
+                    : order.delivery_fee_minor === 0
+                      ? "Free"
+                      : formatLkrPrice(order.delivery_fee_minor)}
               </dd>
             </div>
-            {order.base_delivery_fee_minor != null && (
-              <>
-                <div>
-                  <dt>Base delivery</dt>
-                  <dd>{formatLkrPrice(order.base_delivery_fee_minor)}</dd>
-                </div>
-                <div>
-                  <dt>COD service fee</dt>
-                  <dd>{formatLkrPrice(order.cod_fee_minor ?? 0)}</dd>
-                </div>
-                <div>
-                  <dt>Additional delivery</dt>
-                  <dd>
-                    {formatLkrPrice(
-                      Math.max(
-                        0,
-                        (order.delivery_fee_minor ?? 0) -
-                          order.base_delivery_fee_minor -
-                          (order.cod_fee_minor ?? 0),
-                      ),
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Shipment weight</dt>
-                  <dd>{order.shipment_weight_grams} g</dd>
-                </div>
-              </>
+            {order.base_delivery_fee_minor != null && (order.cod_fee_minor ?? 0) > 0 && (
+              <div>
+                <dt>COD service fee</dt>
+                <dd>{formatLkrPrice(order.cod_fee_minor ?? 0)}</dd>
+              </div>
+            )}
+            {extraDelivery > 0 && (
+              <div>
+                <dt>Additional delivery</dt>
+                <dd>{formatLkrPrice(extraDelivery)}</dd>
+              </div>
             )}
             <div className="order-summary-total">
               <dt>Order total</dt>
@@ -176,8 +169,7 @@ export function OrderDetail({
           </dl>
           {order.additional_delivery_review && (
             <p role="status">
-              Additional delivery charges may apply. Staff are reviewing your shipment weight before
-              confirmation.
+              Additional delivery charges may apply. We’ll confirm the final total before payment.
             </p>
           )}
           <dl className="order-payment-details">
@@ -201,10 +193,6 @@ export function OrderDetail({
               paymentStatus={order.payment_status}
             />
           )}
-          <p className="order-summary-note">
-            <ShieldCheck aria-hidden="true" size={16} />
-            Order and payment statuses are tracked separately.
-          </p>
           {contact ? (
             <a
               className="order-contact-button"
@@ -232,7 +220,6 @@ export function OrderDetail({
             </span>
             <div>
               <h2 id="order-delivery-title">Delivery details</h2>
-              <p>Address saved when this order was placed</p>
             </div>
           </div>
           <address>

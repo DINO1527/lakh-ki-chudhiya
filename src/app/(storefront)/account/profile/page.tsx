@@ -4,7 +4,7 @@ import { AccountProfileForm } from "@/features/customers/components/account-form
 import { AccountLoadError } from "@/features/customers/components/account-feedback";
 import { requireCustomer } from "@/features/customers/server/access";
 import { loadAddresses, loadDistricts } from "@/features/delivery/server/data";
-import { AddressEditor } from "@/features/delivery/components/address-editor";
+import { AddressBook } from "@/features/delivery/components/address-editor";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Profile & delivery | Lacora",
@@ -24,12 +24,15 @@ export default async function CustomerProfilePage() {
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
-  const [addresses, districts] = await Promise.all([loadAddresses(), loadDistricts()]);
+  const [addresses, districts] = await Promise.all([
+    loadAddresses(supabase, user.id),
+    loadDistricts(),
+  ]);
   return (
     <AccountShell
       active="profile"
       title="Profile & delivery"
-      description="Keep your details ready for the next little thing you love."
+      description="Personal details and saved addresses."
     >
       {profile.error || address.error ? (
         <AccountLoadError message="We couldn’t load your saved details. Try again before editing so your existing information stays safe." />
@@ -45,12 +48,7 @@ export default async function CustomerProfilePage() {
           }}
         />
       )}
-      <h2>Saved delivery addresses</h2>
-      <p>Select these addresses at checkout. Older addresses need a district before use.</p>
-      {addresses.map((a) => (
-        <AddressEditor key={a.id + a.updated_at} address={a} districts={districts} />
-      ))}
-      {addresses.length < 10 && <AddressEditor districts={districts} />}
+      <AddressBook addresses={addresses} districts={districts} />
     </AccountShell>
   );
 }
