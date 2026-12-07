@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   CircleAlert,
   LoaderCircle,
-  MapPin,
   Save,
   ShieldCheck,
   UserRound,
@@ -158,21 +157,9 @@ export function AccountProfileForm({
         </div>
         {field("phone", "Phone number", "tel", 40, "tel")}
       </fieldset>
-      <fieldset disabled={pending} className="account-panel">
-        <legend>
-          <MapPin aria-hidden="true" size={20} />
-          Delivery address
-        </legend>
-        <p className="account-panel-intro">
-          Save one default address for faster checkout. Add the street and city together, or leave
-          both blank.
-        </p>
-        {field("delivery_address", "Street address", "street-address", 300)}
-        <div className="account-field-row">
-          {field("delivery_city", "City or town", "address-level2", 100)}
-          {field("delivery_postal_code", "Postal code", "postal-code", 24)}
-        </div>
-      </fieldset>
+      {(["delivery_address", "delivery_city", "delivery_postal_code"] as const).map((name) => (
+        <input key={name} type="hidden" name={name} value={values[name]} />
+      ))}
       <FormActions pending={pending} label="Save changes" />
     </form>
   );

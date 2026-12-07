@@ -3,6 +3,8 @@ import { AccountShell } from "@/features/customers/components/account-shell";
 import { AccountProfileForm } from "@/features/customers/components/account-forms";
 import { AccountLoadError } from "@/features/customers/components/account-feedback";
 import { requireCustomer } from "@/features/customers/server/access";
+import { loadAddresses, loadDistricts } from "@/features/delivery/server/data";
+import { AddressEditor } from "@/features/delivery/components/address-editor";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Profile & delivery | Lacora",
@@ -22,6 +24,7 @@ export default async function CustomerProfilePage() {
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
+  const [addresses, districts] = await Promise.all([loadAddresses(), loadDistricts()]);
   return (
     <AccountShell
       active="profile"
@@ -42,6 +45,12 @@ export default async function CustomerProfilePage() {
           }}
         />
       )}
+      <h2>Saved delivery addresses</h2>
+      <p>Select these addresses at checkout. Older addresses need a district before use.</p>
+      {addresses.map((a) => (
+        <AddressEditor key={a.id + a.updated_at} address={a} districts={districts} />
+      ))}
+      {addresses.length < 10 && <AddressEditor districts={districts} />}
     </AccountShell>
   );
 }

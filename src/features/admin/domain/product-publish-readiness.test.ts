@@ -8,13 +8,13 @@ const readyProduct: ProductPublishReadinessInput = {
   title: "Ruby bangles",
   careInstructions: "Keep dry and store in the box.",
   setCount: 2,
-  deliveryFeeMinor: 0,
+  averageSetWeightGrams: 100,
   variants: [{ is_active: true }],
   media: [{ media_type: "image", status: "draft" }],
 };
 
 describe("product publication checklist", () => {
-  it("allows zero delivery fee when the other publication requirements are present", () => {
+  it("requires a weight when the other publication requirements are present", () => {
     expect(getProductPublishBlockers(readyProduct)).toEqual([]);
   });
 
@@ -24,7 +24,7 @@ describe("product publication checklist", () => {
         ...readyProduct,
         title: "  ",
         careInstructions: "",
-        deliveryFeeMinor: null,
+        averageSetWeightGrams: null,
         setCount: 1,
         variants: [{ is_active: false }],
         media: [{ media_type: "image", status: "archived" }],
@@ -32,7 +32,7 @@ describe("product publication checklist", () => {
     ).toEqual([
       "Enter a product name.",
       "Add care instructions.",
-      "Enter a delivery fee. Use 0 only when delivery is free.",
+      "Enter the average weight of one complete set in grams.",
       "Include at least 2 bangles in each set.",
       "Add at least one active size.",
       "Upload at least one product image.",

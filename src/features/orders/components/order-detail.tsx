@@ -129,7 +129,7 @@ export function OrderDetail({
               </div>
             )}
             <div>
-              <dt>Delivery</dt>
+              <dt>Delivery and COD</dt>
               <dd>
                 {order.delivery_fee_minor === null
                   ? "To be confirmed"
@@ -138,6 +138,35 @@ export function OrderDetail({
                     : formatLkrPrice(order.delivery_fee_minor)}
               </dd>
             </div>
+            {order.base_delivery_fee_minor != null && (
+              <>
+                <div>
+                  <dt>Base delivery</dt>
+                  <dd>{formatLkrPrice(order.base_delivery_fee_minor)}</dd>
+                </div>
+                <div>
+                  <dt>COD service fee</dt>
+                  <dd>{formatLkrPrice(order.cod_fee_minor ?? 0)}</dd>
+                </div>
+                <div>
+                  <dt>Additional delivery</dt>
+                  <dd>
+                    {formatLkrPrice(
+                      Math.max(
+                        0,
+                        (order.delivery_fee_minor ?? 0) -
+                          order.base_delivery_fee_minor -
+                          (order.cod_fee_minor ?? 0),
+                      ),
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Shipment weight</dt>
+                  <dd>{order.shipment_weight_grams} g</dd>
+                </div>
+              </>
+            )}
             <div className="order-summary-total">
               <dt>Order total</dt>
               <dd>
@@ -145,6 +174,12 @@ export function OrderDetail({
               </dd>
             </div>
           </dl>
+          {order.additional_delivery_review && (
+            <p role="status">
+              Additional delivery charges may apply. Staff are reviewing your shipment weight before
+              confirmation.
+            </p>
+          )}
           <dl className="order-payment-details">
             <div>
               <dt>Payment status</dt>
@@ -204,7 +239,7 @@ export function OrderDetail({
             <strong>{order.customer_name}</strong>
             <span>{order.delivery_address}</span>
             <span>
-              {order.delivery_city}
+              {order.delivery_city} {order.district_name_snapshot}
               {order.delivery_postal_code ? " " + order.delivery_postal_code : ""}
             </span>
             <span>{order.customer_phone}</span>

@@ -26,7 +26,7 @@ function form(sort = "2") {
     care_instructions: "Synthetic care",
     set_count: "2",
     sort_order: sort,
-    delivery_fee_lkr: "0",
+    average_set_weight_grams: "100",
     reviews_enabled: "on",
   }))
     data.set(key, value);
@@ -43,11 +43,11 @@ describe("atomic product detail save boundary", () => {
   it("uses one save RPC without requesting an unchanged reorder", async () => {
     await expect(updateProduct(form())).rejects.toThrow("saved=1");
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith(
-      "save_product_details",
+      "save_product_shipping_details",
       expect.objectContaining({
         p_product_id: id,
         p_sort_order: null,
-        p_delivery_fee_minor: 0,
+        p_average_set_weight_grams: 100,
         p_reviews_enabled: true,
       }),
     );
@@ -55,7 +55,7 @@ describe("atomic product detail save boundary", () => {
   it("passes a requested move into that same transaction", async () => {
     await expect(updateProduct(form("1"))).rejects.toThrow("saved=1");
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith(
-      "save_product_details",
+      "save_product_shipping_details",
       expect.objectContaining({ p_sort_order: 1 }),
     );
   });

@@ -26,7 +26,6 @@ function product({
     material: "lac",
     careInstructions: "",
     setCount: 4,
-    deliveryFeeMinor: 0,
     reviewsEnabled: true,
     averageRating: 0,
     reviewCount: 0,

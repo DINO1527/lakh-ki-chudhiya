@@ -218,7 +218,7 @@ export function CartPageClient() {
           <span>Delivery</span>
           <strong>
             {quote?.delivery_fee_configured === false
-              ? "Not configured"
+              ? "Calculated by district at checkout"
               : quote?.delivery_fee_minor === undefined
                 ? "Refreshing…"
                 : quote.delivery_fee_minor === 0
@@ -234,9 +234,7 @@ export function CartPageClient() {
         ) : null}
         <div className="cart-summary__line cart-summary__line--total">
           <span>Estimated total</span>
-          <strong>
-            {quote?.total_minor === undefined ? "—" : formatLkrPrice(quote.total_minor)}
-          </strong>
+          <strong>{quote?.total_minor == null ? "—" : formatLkrPrice(quote.total_minor)}</strong>
         </div>
         <p className="cart-summary__note">
           Adding items does not reserve stock. Staff confirm availability and delivery before

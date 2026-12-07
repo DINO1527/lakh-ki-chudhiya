@@ -33,7 +33,7 @@ export default async function AdminProductsPage({
   let query = supabase
     .from("products")
     .select(
-      "id, title, slug, status, updated_at, set_count, care_instructions, delivery_fee_minor",
+      "id, title, slug, status, updated_at, set_count, care_instructions, average_set_weight_grams",
       { count: "exact" },
     )
     .order("updated_at", { ascending: false });
@@ -93,7 +93,7 @@ export default async function AdminProductsPage({
               title: product.title,
               careInstructions: product.care_instructions,
               setCount: product.set_count,
-              deliveryFeeMinor: product.delivery_fee_minor,
+              averageSetWeightGrams: product.average_set_weight_grams,
               variants: (variantsResult.data ?? []).filter(
                 (variant) => variant.product_id === product.id,
               ),

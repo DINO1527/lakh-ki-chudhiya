@@ -4,6 +4,7 @@ export type CheckoutDetails = {
   customerPhone: string;
   deliveryAddress: string;
   deliveryCity: string;
+  deliveryDistrict?: string;
   deliveryPostalCode: string;
   deliveryNote: string;
 };
@@ -17,6 +18,7 @@ const CHECKOUT_FIELDS: readonly CheckoutField[] = [
   "customerPhone",
   "deliveryAddress",
   "deliveryCity",
+  "deliveryDistrict",
   "deliveryPostalCode",
   "deliveryNote",
 ];
@@ -58,6 +60,7 @@ export function validateCheckoutDetails(details: CheckoutDetails): CheckoutField
     errors.deliveryNote = "Use 500 characters or fewer for the delivery note.";
   }
 
+  if (!details.deliveryDistrict?.trim()) errors.deliveryDistrict = "Choose your delivery district.";
   return errors;
 }
 

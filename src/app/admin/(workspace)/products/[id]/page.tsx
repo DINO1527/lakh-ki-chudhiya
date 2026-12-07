@@ -6,10 +6,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
+  CircleDollarSign,
   ArrowUpDown,
   Barcode,
   BadgePercent,
-  CircleDollarSign,
   FileText,
   Gem,
   Image as ImageIcon,
@@ -19,7 +19,6 @@ import {
   Ruler,
   Sparkles,
   Trash2,
-  Truck,
 } from "lucide-react";
 import {
   AdminNotice,
@@ -114,7 +113,7 @@ export default async function AdminProductEditorPage({
     supabase
       .from("products")
       .select(
-        "id, slug, title, description, material, care_instructions, set_count, delivery_fee_minor, cod_enabled, status, sort_order, updated_at",
+        "id, slug, title, description, material, care_instructions, set_count, average_set_weight_grams, status, sort_order, updated_at",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -182,7 +181,7 @@ export default async function AdminProductEditorPage({
     title: product.title,
     careInstructions: product.care_instructions,
     setCount: product.set_count,
-    deliveryFeeMinor: product.delivery_fee_minor,
+    averageSetWeightGrams: product.average_set_weight_grams,
     variants,
     media: mediaResult.data ?? [],
   });
@@ -412,34 +411,17 @@ export default async function AdminProductEditorPage({
               </label>
             </div>
             <label className="admin-field">
-              <AdminFieldLabel icon={Truck}>Delivery fee per order (LKR)</AdminFieldLabel>
+              <span>Average weight per complete set (grams)</span>
               <input
-                defaultValue={
-                  product.delivery_fee_minor === null
-                    ? ""
-                    : formatMinorInput(product.delivery_fee_minor)
-                }
-                inputMode="decimal"
-                max="21474836.47"
-                min="0"
-                name="delivery_fee_lkr"
-                placeholder="Enter 0 for free delivery"
-                required={product.status === "published"}
-                step="0.01"
+                required
+                name="average_set_weight_grams"
                 type="number"
+                min="1"
+                max="1000000"
+                step="1"
+                defaultValue={product.average_set_weight_grams ?? ""}
               />
-              <small>
-                {product.delivery_fee_minor === null
-                  ? "Required before publishing."
-                  : "The highest fee in a cart is charged once."}
-              </small>
-            </label>
-            <label className="admin-checkbox">
-              <input defaultChecked={product.cod_enabled} name="cod_enabled" type="checkbox" />
-              <span>
-                Allow cash on delivery for this product
-                <small>Cash on delivery also needs to be enabled in Commerce settings.</small>
-              </span>
+              <small>Include the packaging allowance for one complete sellable set.</small>
             </label>
             <label className="admin-checkbox admin-checkbox--wide" id="product-reviews">
               <input

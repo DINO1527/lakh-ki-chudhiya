@@ -22,7 +22,12 @@ export async function POST(request: Request): Promise<Response> {
   if (!items || items.length === 0) return jsonError("Cart items are invalid.", 400);
 
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc("quote_cart", {
+  const { data, error } = await supabase.rpc("quote_delivery_cart", {
+    p_district_code:
+      typeof (body as Record<string, unknown>).districtCode === "string"
+        ? String((body as Record<string, unknown>).districtCode).slice(0, 40)
+        : null,
+    p_payment_method: (body as Record<string, unknown>).paymentMethod === "card" ? "card" : "cod",
     p_items: items.map(({ variantId, quantity }) => ({ variant_id: variantId, quantity })),
   });
   if (error || !data || typeof data !== "object" || Array.isArray(data)) {

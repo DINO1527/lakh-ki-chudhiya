@@ -1,4 +1,6 @@
 "use client";
+import type { District, SavedAddress } from "@/features/delivery/domain/types";
+import { saveAddress } from "@/features/delivery/server/actions";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -32,19 +34,37 @@ const EMPTY_VALUES: CheckoutValues = {
 
 export function CheckoutForm({
   isSignedIn,
+  savedAddresses = [],
+  districts = [],
   initialValues,
 }: {
   isSignedIn: boolean;
+  savedAddresses?: SavedAddress[];
+  districts?: District[];
   initialValues?: CheckoutPrefill;
 }) {
   const { items, hydrated, completeCheckout } = useCart();
   const router = useRouter();
-  const itemsKey = JSON.stringify(items);
+  const [selectedAddress, setSelectedAddress] = useState(
+    savedAddresses.find((a) => a.is_default)?.id ?? savedAddresses[0]?.id ?? "",
+  );
+  const [addressMessage, setAddressMessage] = useState("");
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [makeDefault, setMakeDefault] = useState(
+    savedAddresses.find((a) => a.is_default)?.id === selectedAddress,
+  );
+
   const [quoteState, setQuoteState] = useState<{
     key: string;
     quote?: CartQuote;
     error?: string;
   } | null>(null);
+  const [values, setValues] = useState<CheckoutValues>(() => ({
+    ...EMPTY_VALUES,
+    ...initialValues,
+  }));
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("cod");
+  const itemsKey = JSON.stringify([items, values.deliveryDistrict, paymentMethod]);
   const currentQuoteState = quoteState?.key === itemsKey ? quoteState : null;
   const quote = currentQuoteState?.quote ?? null;
   const quoteError = currentQuoteState?.error ?? "";
@@ -53,12 +73,8 @@ export function CheckoutForm({
   const [quoteRetry, setQuoteRetry] = useState(0);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("cod");
+
   const [fieldErrors, setFieldErrors] = useState<CheckoutFieldErrors>({});
-  const [values, setValues] = useState<CheckoutValues>(() => ({
-    ...EMPTY_VALUES,
-    ...initialValues,
-  }));
 
   function updateField(field: CheckoutField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -91,7 +107,7 @@ export function CheckoutForm({
     void fetch("/api/cart/quote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items, districtCode: values.deliveryDistrict, paymentMethod }),
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
     })
       .then(async (response) => {
@@ -110,7 +126,7 @@ export function CheckoutForm({
         }
       });
     return () => controller.abort();
-  }, [hydrated, items, itemsKey, quoteRetry]);
+  }, [hydrated, items, itemsKey, quoteRetry, values.deliveryDistrict, paymentMethod]);
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -314,6 +330,52 @@ export function CheckoutForm({
           />
           {renderFieldError("customerPhone")}
         </label>
+        {isSignedIn && (
+          <>
+            <label>
+              Delivery address selection
+              <select
+                value={selectedAddress}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setSelectedAddress(id);
+                  setMakeDefault(savedAddresses.find((a) => a.id === id)?.is_default ?? false);
+                  const a = savedAddresses.find((a) => a.id === id);
+                  if (a)
+                    setValues((current) => ({
+                      ...current,
+                      customerName: a.recipient_name,
+                      customerPhone: a.phone,
+                      deliveryAddress: a.address,
+                      deliveryCity: a.city,
+                      deliveryDistrict: a.district_code ?? "",
+                      deliveryPostalCode: a.postal_code,
+                    }));
+                  else
+                    setValues((current) => ({
+                      ...current,
+                      deliveryAddress: "",
+                      deliveryCity: "",
+                      deliveryDistrict: "",
+                      deliveryPostalCode: "",
+                    }));
+                }}
+              >
+                <option value="">Add a new address</option>
+                {savedAddresses.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}: {a.address}, {a.city}
+                    {a.is_default ? " (default)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Address changes here apply to this order. Use Save address to keep them in your
+              account.
+            </p>
+          </>
+        )}
         <label>
           Delivery address
           <textarea
@@ -330,6 +392,25 @@ export function CheckoutForm({
             value={values.deliveryAddress}
           />
           {renderFieldError("deliveryAddress")}
+        </label>
+        <label>
+          District
+          <select
+            required
+            id="checkout-deliveryDistrict"
+            value={values.deliveryDistrict ?? ""}
+            onChange={(event) => updateField("deliveryDistrict", event.target.value)}
+            aria-invalid={Boolean(fieldErrors.deliveryDistrict)}
+          >
+            <option value="">Choose district</option>
+            {districts.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.name}
+                {d.is_active ? "" : " — delivery unavailable"}
+              </option>
+            ))}
+          </select>
+          {renderFieldError("deliveryDistrict")}
         </label>
         <label>
           City or town
@@ -373,6 +454,56 @@ export function CheckoutForm({
           />
           {renderFieldError("deliveryNote")}
         </label>
+        {isSignedIn && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={makeDefault}
+                onChange={(e) => setMakeDefault(e.target.checked)}
+              />
+              Use as my default address
+            </label>
+            <button
+              className="button button--secondary"
+              type="button"
+              disabled={savingAddress || submitting}
+              onClick={async () => {
+                setSavingAddress(true);
+                try {
+                  const data = new FormData();
+                  for (const [key, value] of Object.entries({
+                    id: selectedAddress,
+                    label:
+                      savedAddresses.find((a) => a.id === selectedAddress)?.label ??
+                      "Checkout address",
+                    recipient_name: values.customerName,
+                    phone: values.customerPhone,
+                    address: values.deliveryAddress,
+                    city: values.deliveryCity,
+                    district_code: values.deliveryDistrict ?? "",
+                    postal_code: values.deliveryPostalCode,
+                  }))
+                    data.set(key, value);
+                  if (makeDefault) data.set("is_default", "on");
+                  const result = await saveAddress({ message: "", ok: false }, data);
+                  setAddressMessage(result.message);
+                  if (result.ok) {
+                    if (result.addressId) setSelectedAddress(result.addressId);
+                    router.refresh();
+                  }
+                } catch {
+                  setAddressMessage("Address could not be saved. Retry.");
+                } finally {
+                  setSavingAddress(false);
+                }
+              }}
+            >
+              {savingAddress ? "Saving…" : "Save address to account"}
+            </button>
+            {addressMessage && <p role="status">{addressMessage}</p>}
+          </>
+        )}
         <fieldset className="checkout-payment-options" disabled={submitting}>
           <legend>Choose how to pay</legend>
           <label>
@@ -505,24 +636,37 @@ export function CheckoutForm({
           <span>Delivery</span>
           <strong>
             {quote?.delivery_fee_configured === false
-              ? "Fee needs admin setup"
-              : quote?.delivery_fee_minor !== undefined
+              ? "Select a district / delivery needs setup"
+              : quote?.delivery_fee_minor != null
                 ? quote.delivery_fee_minor === 0
                   ? "Free"
                   : formatLkrPrice(quote.delivery_fee_minor)
                 : "Refreshing…"}
           </strong>
         </div>
+        {quote?.shipment_weight_grams != null && (
+          <p>Shipment weight: {quote.shipment_weight_grams} g</p>
+        )}
+        {quote?.additional_delivery_review && (
+          <p role="status">
+            This shipment exceeds the district’s included weight. Additional delivery charges may
+            apply. Staff will confirm the final amount before payment or dispatch.
+          </p>
+        )}
+        {paymentMethod === "cod" && (
+          <div className="cart-summary__line">
+            <span>COD service fee</span>
+            <strong>{formatLkrPrice(quote?.cod_fee_minor ?? 0)}</strong>
+          </div>
+        )}
         <div className="cart-summary__line cart-summary__line--total">
           <span>Order total</span>
-          <strong>
-            {quote?.total_minor !== undefined ? formatLkrPrice(quote.total_minor) : "—"}
-          </strong>
+          <strong>{quote?.total_minor != null ? formatLkrPrice(quote.total_minor) : "—"}</strong>
         </div>
         {quote?.delivery_fee_configured === false ? (
           <p className="form-message form-message--error" role="alert">
-            Delivery fees have not been set for every product. The store team needs to complete that
-            setup before checkout.
+            Choose a delivery district. If delivery is unavailable or a product weight is missing,
+            contact the store before checkout.
           </p>
         ) : null}
         {quote && !quote.all_available && (

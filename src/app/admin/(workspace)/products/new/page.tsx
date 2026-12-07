@@ -5,17 +5,7 @@ import {
 } from "@/features/admin/components/admin-section-tabs";
 import { requireStaff } from "@/features/admin/server/access";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CircleDollarSign,
-  FileText,
-  Gem,
-  Link2,
-  Layers,
-  Package,
-  Sparkles,
-  Truck,
-} from "lucide-react";
+import { ArrowLeft, FileText, Gem, Link2, Layers, Package, Sparkles } from "lucide-react";
 import { AdminNotice, AdminPageHeader } from "@/features/admin/components/admin-ui";
 import { AdminFieldLabel } from "@/features/admin/components/admin-field-label";
 import { createProduct } from "@/features/admin/server/product-actions";
@@ -103,26 +93,16 @@ export default async function NewAdminProductPage({
           </div>
           <div className="admin-form">
             <label className="admin-field">
-              <AdminFieldLabel icon={Truck}>Delivery fee per order (LKR)</AdminFieldLabel>
+              <span>Average weight per complete set (grams)</span>
               <input
-                inputMode="decimal"
-                max="21474836.47"
-                min="0"
-                name="delivery_fee_lkr"
-                placeholder="Enter 0 for free delivery"
-                step="0.01"
+                required
+                name="average_set_weight_grams"
                 type="number"
+                min="1"
+                max="1000000"
+                step="1"
               />
-              <small>The highest delivery fee in a cart is charged once.</small>
-            </label>
-            <label className="admin-checkbox">
-              <input name="cod_enabled" type="checkbox" />
-              <span>
-                <AdminFieldLabel icon={CircleDollarSign}>
-                  Allow cash on delivery for this product
-                </AdminFieldLabel>
-                <small>COD also needs to be enabled in Checkout settings.</small>
-              </span>
+              <small>Include the packaging allowance for one complete sellable set.</small>
             </label>
           </div>
 

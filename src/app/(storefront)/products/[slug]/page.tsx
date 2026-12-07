@@ -4,7 +4,7 @@ import { shoppingReturnHref } from "@/features/products/domain/shopping-navigati
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Package, Truck } from "lucide-react";
+import { ChevronRight, Package } from "lucide-react";
 import { CatalogueNotice } from "@/features/products/components/catalogue-notice";
 import { ProductGallery } from "@/features/products/components/product-gallery";
 import { RelatedProducts } from "@/features/products/components/related-products";
@@ -131,18 +131,7 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
               </dt>
               <dd>{`Set of ${product.setCount} bangles`}</dd>
             </div>
-            {product.deliveryFeeMinor !== null ? (
-              <div>
-                <dt>
-                  <Truck aria-hidden="true" size={16} /> Delivery
-                </dt>
-                <dd>
-                  {product.deliveryFeeMinor === 0
-                    ? "Free"
-                    : formatLkrPrice(product.deliveryFeeMinor)}
-                </dd>
-              </div>
-            ) : null}
+
             {product.material && (
               <div>
                 <dt>Material</dt>

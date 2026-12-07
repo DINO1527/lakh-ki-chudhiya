@@ -119,6 +119,7 @@ await check("Anonymous admin and account route protection", async () => {
     "/admin/orders",
     "/admin/inventory",
     "/admin/customers",
+    "/admin/delivery",
     "/admin/activity",
     "/account/profile",
   ];

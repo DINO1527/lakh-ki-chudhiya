@@ -20,6 +20,11 @@ export type OrderSummary = {
   customer_email: string;
   customer_phone: string;
   delivery_address: string;
+  district_name_snapshot?: string | null;
+  shipment_weight_grams?: number | null;
+  base_delivery_fee_minor?: number | null;
+  cod_fee_minor?: number;
+  additional_delivery_review?: boolean;
   delivery_city: string;
   delivery_postal_code: string;
   delivery_note: string;
@@ -50,7 +55,7 @@ export type OrderSummaryResult =
   | { status: "error" };
 
 const ORDER_SELECT =
-  "id, reference, customer_name, customer_email, customer_phone, delivery_address, delivery_city, delivery_postal_code, delivery_note, subtotal_minor, discount_minor, delivery_fee_minor, total_minor, payment_method, offer_name_snapshot, status, payment_status, created_at";
+  "id, reference, customer_name, customer_email, customer_phone, delivery_address, district_name_snapshot, shipment_weight_grams, base_delivery_fee_minor, cod_fee_minor, additional_delivery_review, delivery_city, delivery_postal_code, delivery_note, subtotal_minor, discount_minor, delivery_fee_minor, total_minor, payment_method, offer_name_snapshot, status, payment_status, created_at";
 
 export async function getOrderSummaryByReference(reference: string): Promise<OrderSummaryResult> {
   if (!/^[A-Z0-9-]{8,32}$/.test(reference) || !isSupabaseServerConfigured()) {
@@ -175,6 +180,14 @@ function parseGuestSummary(value: unknown): OrderSummary | null {
     discount_minor: Number.isSafeInteger(order.discount_minor)
       ? (order.discount_minor as number)
       : 0,
+    district_name_snapshot:
+      typeof order.district_name_snapshot === "string" ? order.district_name_snapshot : null,
+    shipment_weight_grams:
+      typeof order.shipment_weight_grams === "number" ? order.shipment_weight_grams : null,
+    base_delivery_fee_minor:
+      typeof order.base_delivery_fee_minor === "number" ? order.base_delivery_fee_minor : null,
+    cod_fee_minor: typeof order.cod_fee_minor === "number" ? order.cod_fee_minor : 0,
+    additional_delivery_review: order.additional_delivery_review === true,
     delivery_fee_minor:
       typeof order.delivery_fee_minor === "number" ? order.delivery_fee_minor : null,
     total_minor: typeof order.total_minor === "number" ? order.total_minor : null,

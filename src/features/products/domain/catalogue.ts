@@ -62,7 +62,6 @@ export type PublicProduct = {
   material: string;
   careInstructions: string;
   setCount: number;
-  deliveryFeeMinor: number | null;
   reviewsEnabled: boolean;
   averageRating: number;
   reviewCount: number;
