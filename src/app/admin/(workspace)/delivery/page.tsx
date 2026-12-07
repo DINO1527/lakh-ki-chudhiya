@@ -31,7 +31,7 @@ export default async function DeliveryDashboard() {
         </p>
       </div>
       {role === "owner" ? (
-        districts.map((d) => <DistrictEditor key={d.code} district={d} />)
+        districts.map((d) => <DistrictEditor key={d.code + d.updated_at} district={d} />)
       ) : (
         <p>Only the owner can change district rates.</p>
       )}

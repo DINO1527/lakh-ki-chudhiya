@@ -21,7 +21,14 @@ export function AddressEditor({
   const [state, action, pending] = useActionState(
     async (previous: import("../server/actions").DeliveryState, data: FormData) => {
       const result = await saveAddress(previous, data);
-      if (result.ok && result.addressId) setSavedId(result.addressId);
+      if (result.ok && result.addressId) {
+        if (address) setSavedId(result.addressId);
+        else {
+          setSavedId("");
+          setFields((current) => Object.fromEntries(Object.keys(current).map((key) => [key, ""])));
+          setIsDefault(false);
+        }
+      }
       return result;
     },
     { message: "", ok: false },

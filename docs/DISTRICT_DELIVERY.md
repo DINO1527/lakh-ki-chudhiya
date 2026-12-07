@@ -35,3 +35,22 @@ Manual: configure a UAT district with actual approved courier prices and include
 Codex Preview browser tool failed to initialise (missing kernel assets), including after reset. No new visual/browser form acceptance is claimed. Code, SQL and Worker results are recorded in PROGRESS.md. Owner must configure real rates and weights; physical-device/provider/load/concurrency acceptance remains outside this pass.
 
 Final results:55 unit files /327 tests, lint, formatting, TypeScript and clean Cloudflare build passed. All8 actual Worker smoke checks passed, including the new admin delivery guard. Real unconfigured quote HTTP check fails closed with total=null. UAT rollback SQL passes and leaves25 districts disabled,7 original orders and no QA products. Browser visual/form acceptance remains unverified because the CUA tool cannot initialise.
+
+## Persistent QA samples — owner requested 2026-12-07
+
+The owner subsequently requested sample data for interactive checking. Applied manual UAT-only seed supabase/seeds/uat_district_delivery.sql. These samples remain in UAT; earlier rollback-test statements describe regression fixtures, not this explicit persistent seed. Three Storage objects copy two existing UAT Aesthetic bangles photos into QA product paths; no fabricated photo or live object was added. All products/addresses/orders are labelled QA ONLY and non-fulfillable.
+
+- Sample X: /products/qa-only-delivery-x — LKR500 per complete set,100g, available size2-4 with50 sets and sold-out2-6. Two gallery photos.
+- Sample Y: /products/qa-only-delivery-y — LKR500 per complete set,200g, size2-4 with50 sets. One cover.
+- Colombo sample rate: LKR300 delivery, zero extra COD,1000g included; COD enabled.
+- Gampaha sample rate: LKR350 delivery plus LKR50 COD service,750g included; COD enabled.
+- Galle sample rate: LKR400 delivery,500g included; COD unavailable. Other districts remain unconfigured.
+- Two fictional QA addresses added to the existing synthetic uat.admin@example.com account; existing/default addresses preserved. Choose QA ONLY — Colombo or QA ONLY — Gampaha at Checkout.
+- Order LKC-261207-000024:3X+3Y,900g,LKR3300, no weight review. Order LKC-261207-000025:6Y,1200g,LKR3300 before any extra fee, review required. Both pending confirmation and no stock reservation.
+- HTTP guest checkout verification also saved LKC-261207-000028:1X+1Y,300g,LKR1300. Repeating identical request returned that same order. Its summary required the legitimate guest cookie; requests without it hid order details. No payment/fulfilment performed.
+
+Live HTTP quote checks passed normal/mixed/overweight orders, COD charged once, card excluding COD charge, unavailable COD district, sold-out/above-stock quantity, missing/unknown districts and malformed quantity. Signed QA photos loaded and both sample product routes/Shop discovery passed. UAT SQL regression was rerun successfully with the persistent samples present; temporary test records/rate edits rolled back. CUA browser tool still cannot initialise, so interactive visual/form acceptance is not claimed.
+
+The provided root .env.local used localhost:3001; the running project's ignored .env.local and .dev.vars now use localhost:3000 with the same verified UAT URL/publishable key. System services are preserved; project preview servers were stopped and restarted only on3000.
+
+Final follow-up checks:327 tests, lint, formatting, TypeScript/Cloudflare build, all8 Worker smoke checks and the full sample price/media matrix passed. The small Add-new-address reset and district revision fixes were included in that final build. Browser visual/form checks remain unverified because the CUA tool cannot initialise.
