@@ -73,3 +73,15 @@ Cross-check in the local UAT preview:
 6. Check sold-out X size2-6 and quantity above50 cannot be purchased. Six Y sets to Colombo should show the additional-delivery warning. No payment or dispatch is needed for these checks.
 7. Inspect /admin/orders for existing QA orders. Additional delivery is separate from the base/COD amount. Inspect an authorized order receipt: each charge appears once and displayed line amounts add to the total. A historical receipt retains its original address/rate snapshot.
 8. Check phone320/390px, tablet and desktop layouts, keyboard focus, Escape/backdrop/cancel behavior, errors and pending Save states. Browser visual/interactive acceptance remains pending because the CUA tool cannot initialize; source/HTTP/Worker tests do not replace these checks.
+
+## Actual UI acceptance follow-up — 2026-12-07
+
+Codex Preview is now functional. The product-to-order path was exercised in the signed-in synthetic UAT owner session on3000. Product creation initially failed with42P17 policy recursion; migration20261207040000 fixes it using the existing private publication helper and retains the packed-set weight check. Applied to UAT and regression-tested as authenticated staff, not only privileged SQL fixtures.
+
+Created and published /products/qa-only-ui-checkout-verification-do-not-sell through the admin UI, including details/collection/size/price/photo and inventory adjustment. It is an explicitly labelled QA fixture:500LKR,100g,3 stock sets. Existing licensed UAT photo reused. The test selector caps quantity at3.
+
+Actual saved UI orders: LKC-261207-000029 = Sample X1 to Gampaha900LKR (500+350+50COD), after observing default Colombo800LKR and switching address. LKC-261207-000030 = new QA product1 to default Colombo800LKR. Both pending/unpaid/non-fulfillable; no payment, confirmation/reservation, dispatch or message. Receipt rows add up once each.
+
+Also checked profile save, existing default address save, district search/editor/cancel, required-name validation/focus, burgundy CTA color, Quick View multiple photos, sold-out size disabled, quantity limits, Escape/focus restoration, mobile320px profile/gallery and desktop1440px receipt. Viewport restored. See PROGRESS.md for exact scope and omitted cases.
+
+The original checkout failure used an old published QA product without packed-set weight. Eight existing published UAT products still need measured weights, so their baskets intentionally have no confirmed delivery total. The UI now explains item-related delivery confirmation instead of repeatedly asking for an address. Do not assign invented weights to real products or treat the synthetic QA district rates as approved courier rates. These configuration gaps and untested provider flows remain release constraints.

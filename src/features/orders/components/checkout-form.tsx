@@ -87,7 +87,9 @@ export function CheckoutForm({
       : !quote.all_available
         ? "One or more selected quantities are unavailable. Update your bag to continue."
         : quote.delivery_fee_configured === false
-          ? "Choose a district with delivery rates to see your total."
+          ? quote.weight_configured === false
+            ? "We need to confirm delivery for an item in your bag. Contact the store or remove that item."
+            : "Choose a district with delivery rates to see your total."
           : paymentMethod === "cod" && !quote.cod_available
             ? quote.online_payment_available
               ? "Cash on delivery isn’t available for this order. Choose card payment."

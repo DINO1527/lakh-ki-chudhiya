@@ -54,6 +54,7 @@ export type CartQuote = {
   offer_name?: string | null;
   offer_discount_basis_points?: number | null;
   delivery_fee_configured?: boolean;
+  weight_configured?: boolean;
   cod_available?: boolean;
   online_payment_available?: boolean;
   card_enabled?: boolean;
