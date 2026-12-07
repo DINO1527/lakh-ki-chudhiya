@@ -296,6 +296,40 @@
   border: 0;
   background: transparent;
 }
+.checkout-page .checkout-ui .button--primary {
+  min-height: 52px;
+  border: 1px solid var(--color-brand);
+  border-radius: 999px;
+  background: var(--color-brand);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 650;
+  box-shadow: 0 8px 20px rgb(80 13 27 / 12%);
+}
+.checkout-page .checkout-ui .button--primary:hover:not(:disabled) {
+  background: var(--color-brand-deep);
+  border-color: var(--color-brand-deep);
+}
+.checkout-page .checkout-ui .button--primary:disabled {
+  background: #e6dfe0;
+  border-color: #e6dfe0;
+  color: #5c4c4e;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.checkout-ui .checkout-block-reason {
+  margin: -8px 0 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--color-brand);
+  border-radius: 0 8px 8px 0;
+  background: var(--color-muted);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.checkout-ui .checkout-block-reason[role="alert"] {
+  border-color: var(--color-status-exception);
+}
 .checkout-ui .checkout-content {
   display: grid;
   gap: 24px;

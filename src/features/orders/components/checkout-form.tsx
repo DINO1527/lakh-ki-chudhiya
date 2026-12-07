@@ -51,9 +51,8 @@ export function CheckoutForm({
 }) {
   const { items, hydrated, completeCheckout } = useCart();
   const router = useRouter();
-  const [selectedAddress, setSelectedAddress] = useState(
-    preferredAddress(savedAddresses)?.id ?? "",
-  );
+  const preferred = preferredAddress(savedAddresses);
+  const [selectedAddress, setSelectedAddress] = useState(preferred?.id ?? "");
   const [addressMessage, setAddressMessage] = useState("");
   const [savingAddress, setSavingAddress] = useState(false);
   const [makeDefault, setMakeDefault] = useState(
@@ -65,10 +64,10 @@ export function CheckoutForm({
     quote?: CartQuote;
     error?: string;
   } | null>(null);
-  const [values, setValues] = useState<CheckoutValues>(() => ({
-    ...EMPTY_VALUES,
-    ...initialValues,
-  }));
+  const [values, setValues] = useState<CheckoutValues>(() => {
+    const prefilled = { ...EMPTY_VALUES, ...initialValues };
+    return preferred ? applyDeliveryAddress(prefilled, preferred) : prefilled;
+  });
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("cod");
   const itemsKey = JSON.stringify([items, values.deliveryDistrict, paymentMethod]);
   const currentQuoteState = quoteState?.key === itemsKey ? quoteState : null;
@@ -81,6 +80,23 @@ export function CheckoutForm({
   const [submitting, setSubmitting] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<CheckoutFieldErrors>({});
+  const checkoutBlockReason = quoteError
+    ? "We couldn’t refresh prices. Retry the quote before placing your order."
+    : !quote
+      ? "Refreshing your delivery fee and order total…"
+      : !quote.all_available
+        ? "One or more selected quantities are unavailable. Update your bag to continue."
+        : quote.delivery_fee_configured === false
+          ? "Choose a district with delivery rates to see your total."
+          : paymentMethod === "cod" && !quote.cod_available
+            ? quote.online_payment_available
+              ? "Cash on delivery isn’t available for this order. Choose card payment."
+              : "No payment method is available for this order. Contact the store."
+            : paymentMethod === "card" && !quote.online_payment_available
+              ? quote.cod_available
+                ? "Card payment isn’t available for this order. Choose cash on delivery."
+                : "No payment method is available for this order. Contact the store."
+              : "";
 
   function updateField(field: CheckoutField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -637,6 +653,11 @@ export function CheckoutForm({
                 ? "Updating total…"
                 : "Place order"}
           </button>
+          {checkoutBlockReason && !submitting && (
+            <p className="checkout-block-reason" role={quoteError ? "alert" : "status"}>
+              {checkoutBlockReason}
+            </p>
+          )}
           <p className="field-hint">No payment is taken until your order is confirmed.</p>
           <p className="field-hint">
             <Link href="/policies/terms">Terms</Link>, <Link href="/policies/privacy">privacy</Link>{" "}
