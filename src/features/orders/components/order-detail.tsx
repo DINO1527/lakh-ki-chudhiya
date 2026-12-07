@@ -1,3 +1,5 @@
+import { CardPaymentControl } from "@/features/payments/components/card-payment-control";
+import { paymentMethodLabel } from "@/features/payments/domain/payment";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -9,7 +11,6 @@ import {
   MapPin,
   MessageCircle,
   Package,
-  ShieldCheck,
   Truck,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -25,6 +26,15 @@ export function OrderDetail({
   fromAccount,
   reviews,
 }: Readonly<{ order: OrderSummary; back: string; fromAccount: boolean; reviews: ReactNode }>) {
+  const extraDelivery =
+    order.base_delivery_fee_minor == null
+      ? 0
+      : Math.max(
+          0,
+          (order.delivery_fee_minor ?? 0) -
+            order.base_delivery_fee_minor -
+            (order.cod_fee_minor ?? 0),
+        );
   const presentation = orderPresentation(order.status);
   const StatusIcon =
     order.status === "delivered" ? CheckCircle2 : order.status === "dispatched" ? Truck : Clock3;
@@ -44,8 +54,7 @@ export function OrderDetail({
       </header>
       <div className="order-detail-heading">
         <p className="eyebrow">Your Lacora order</p>
-        <h1>Every detail, in one place.</h1>
-        <p>Saved items, delivery details and the latest update from the store.</p>
+        <h1>Order details</h1>
       </div>
       <div className="order-detail-grid">
         <section
@@ -112,7 +121,6 @@ export function OrderDetail({
             </span>
             <div>
               <h2 id="order-summary-title">Order summary</h2>
-              <p>Prices saved with this order</p>
             </div>
           </div>
           <dl className="order-price-breakdown">
@@ -127,15 +135,31 @@ export function OrderDetail({
               </div>
             )}
             <div>
-              <dt>Delivery</dt>
+              <dt>
+                Delivery{order.district_name_snapshot ? " to " + order.district_name_snapshot : ""}
+              </dt>
               <dd>
-                {order.delivery_fee_minor === null
-                  ? "To be confirmed"
-                  : order.delivery_fee_minor === 0
-                    ? "Free"
-                    : formatLkrPrice(order.delivery_fee_minor)}
+                {order.base_delivery_fee_minor != null
+                  ? formatLkrPrice(order.base_delivery_fee_minor)
+                  : order.delivery_fee_minor == null
+                    ? "To be confirmed"
+                    : order.delivery_fee_minor === 0
+                      ? "Free"
+                      : formatLkrPrice(order.delivery_fee_minor)}
               </dd>
             </div>
+            {order.base_delivery_fee_minor != null && (order.cod_fee_minor ?? 0) > 0 && (
+              <div>
+                <dt>COD service fee</dt>
+                <dd>{formatLkrPrice(order.cod_fee_minor ?? 0)}</dd>
+              </div>
+            )}
+            {extraDelivery > 0 && (
+              <div>
+                <dt>Additional delivery</dt>
+                <dd>{formatLkrPrice(extraDelivery)}</dd>
+              </div>
+            )}
             <div className="order-summary-total">
               <dt>Order total</dt>
               <dd>
@@ -143,6 +167,11 @@ export function OrderDetail({
               </dd>
             </div>
           </dl>
+          {order.additional_delivery_review && (
+            <p role="status">
+              Additional delivery charges may apply. We’ll confirm the final total before payment.
+            </p>
+          )}
           <dl className="order-payment-details">
             <div>
               <dt>Payment status</dt>
@@ -154,15 +183,16 @@ export function OrderDetail({
             </div>
             <div>
               <dt>Payment method</dt>
-              <dd>
-                {order.payment_method === "cod" ? "Cash on delivery" : "Arrange with the store"}
-              </dd>
+              <dd>{paymentMethodLabel(order.payment_method)}</dd>
             </div>
           </dl>
-          <p className="order-summary-note">
-            <ShieldCheck aria-hidden="true" size={16} />
-            Order and payment statuses are tracked separately.
-          </p>
+          {order.payment_method === "card" && (
+            <CardPaymentControl
+              reference={order.reference}
+              status={order.status}
+              paymentStatus={order.payment_status}
+            />
+          )}
           {contact ? (
             <a
               className="order-contact-button"
@@ -190,14 +220,13 @@ export function OrderDetail({
             </span>
             <div>
               <h2 id="order-delivery-title">Delivery details</h2>
-              <p>Address saved when this order was placed</p>
             </div>
           </div>
           <address>
             <strong>{order.customer_name}</strong>
             <span>{order.delivery_address}</span>
             <span>
-              {order.delivery_city}
+              {order.delivery_city} {order.district_name_snapshot}
               {order.delivery_postal_code ? " " + order.delivery_postal_code : ""}
             </span>
             <span>{order.customer_phone}</span>

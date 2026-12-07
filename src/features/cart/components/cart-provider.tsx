@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -15,8 +16,11 @@ import {
   mergeCartItems,
   normalizeCartItems,
   replaceCartItem,
+  removeSubmittedCartItems,
   type CartItem,
 } from "../domain/cart";
+
+import { createCartSyncQueue } from "../domain/cart-sync";
 
 type CartContextValue = {
   items: CartItem[];
@@ -29,6 +33,7 @@ type CartContextValue = {
   replaceItem: (currentVariantId: string, nextVariantId: string, quantity: number) => void;
   removeItem: (variantId: string) => void;
   clearCart: () => void;
+  completeCheckout: (submitted: readonly CartItem[]) => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -41,11 +46,14 @@ type CartProviderProps = {
 
 export function CartProvider({ children, customerId, initialItems }: CartProviderProps) {
   const [items, setItems] = useState<CartItem[]>([...initialItems]);
-  const [hydrated, setHydrated] = useState(false);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const [syncState, setSyncState] = useState<CartContextValue["syncState"]>("idle");
   const storageKey = customerId ? `${CART_STORAGE_KEY}:${customerId}` : `${CART_STORAGE_KEY}:guest`;
   const pendingSyncStorageKey = customerId ? `${storageKey}:pending` : null;
   const initialItemsKey = JSON.stringify(initialItems);
+  const hydrationKey = `${storageKey}:${initialItemsKey}`;
+  const hydrated = hydratedKey === hydrationKey;
+  const syncQueue = useRef<ReturnType<typeof createCartSyncQueue> | null>(null);
 
   useEffect(() => {
     let accountItems: CartItem[] = [];
@@ -83,48 +91,65 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
       if (customerId && guestItems.length > 0 && pendingSyncStorageKey) {
         localStorage.setItem(pendingSyncStorageKey, "1");
       }
-      setHydrated(true);
+      setHydratedKey(hydrationKey);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [customerId, initialItemsKey, pendingSyncStorageKey, storageKey]);
+  }, [customerId, initialItemsKey, pendingSyncStorageKey, storageKey, hydrationKey]);
+
+  useEffect(() => {
+    if (!customerId) return;
+    const queue = createCartSyncQueue({
+      initialItems: normalizeCartItems(JSON.parse(initialItemsKey)),
+      save: async (snapshot, signal) => {
+        const response = await fetch("/api/cart/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: snapshot }),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+        });
+        if (!response.ok) throw new Error("Cart sync failed");
+      },
+      onState: setSyncState,
+      onSaved: () => {
+        try {
+          localStorage.removeItem(CART_STORAGE_KEY + ":guest");
+          if (pendingSyncStorageKey) localStorage.removeItem(pendingSyncStorageKey);
+        } catch {
+          /* Keep the in-memory cart when browser storage is unavailable. */
+        }
+      },
+    });
+    syncQueue.current = queue;
+    return () => {
+      queue.dispose();
+      syncQueue.current = null;
+    };
+  }, [customerId, initialItemsKey, pendingSyncStorageKey]);
 
   useEffect(() => {
     if (!hydrated) return;
-    localStorage.setItem(storageKey, JSON.stringify(items));
-    if (!customerId) return;
-
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      setSyncState("saving");
-      void fetch("/api/cart/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items }),
-        signal: controller.signal,
-      })
-        .then((response) => {
-          if (!response.ok) throw new Error("Cart sync failed");
-          localStorage.removeItem(`${CART_STORAGE_KEY}:guest`);
-          if (pendingSyncStorageKey) localStorage.removeItem(pendingSyncStorageKey);
-          setSyncState("saved");
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setSyncState("error");
-        });
-    }, 250);
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [customerId, hydrated, items, pendingSyncStorageKey, storageKey]);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+    } catch {
+      /* Optional local persistence. */
+    }
+    syncQueue.current?.schedule(items);
+  }, [hydrated, items, storageKey, customerId, initialItemsKey]);
 
   const markAccountCartPending = useCallback(() => {
-    if (pendingSyncStorageKey) localStorage.setItem(pendingSyncStorageKey, "1");
+    try {
+      if (pendingSyncStorageKey) localStorage.setItem(pendingSyncStorageKey, "1");
+    } catch {
+      /* Storage can be unavailable; retain the in-memory cart. */
+    }
   }, [pendingSyncStorageKey]);
 
   const invalidateCheckoutKey = useCallback(() => {
-    sessionStorage.removeItem("lakh-checkout-idempotency-v1");
+    try {
+      sessionStorage.removeItem("lakh-checkout-idempotency-v1");
+    } catch {
+      /* Optional legacy cache. */
+    }
   }, []);
 
   const addItem = useCallback(
@@ -176,6 +201,14 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
     setItems([]);
   }, [invalidateCheckoutKey, markAccountCartPending]);
 
+  const completeCheckout = useCallback(
+    (submitted: readonly CartItem[]) => {
+      markAccountCartPending();
+      setItems((current) => removeSubmittedCartItems(current, submitted));
+    },
+    [markAccountCartPending],
+  );
+
   const value = useMemo<CartContextValue>(
     () => ({
       items,
@@ -188,6 +221,7 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
       replaceItem,
       removeItem,
       clearCart,
+      completeCheckout,
     }),
     [
       customerId,
@@ -199,6 +233,7 @@ export function CartProvider({ children, customerId, initialItems }: CartProvide
       replaceItem,
       removeItem,
       clearCart,
+      completeCheckout,
     ],
   );
 

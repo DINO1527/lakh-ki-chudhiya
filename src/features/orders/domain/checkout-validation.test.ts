@@ -11,11 +11,17 @@ const validDetails: CheckoutDetails = {
   customerPhone: "077 000 0000",
   deliveryAddress: "UAT test address",
   deliveryCity: "QA Town",
+  deliveryDistrict: "colombo",
   deliveryPostalCode: "",
   deliveryNote: "",
 };
 
 describe("validateCheckoutDetails", () => {
+  it("requires a district independently of the city and street address", () => {
+    expect(
+      validateCheckoutDetails({ ...validDetails, deliveryDistrict: "" }).deliveryDistrict,
+    ).toEqual(expect.any(String));
+  });
   it("accepts complete details and common international phone formatting", () => {
     expect(validateCheckoutDetails(validDetails)).toEqual({});
     expect(
@@ -31,6 +37,7 @@ describe("validateCheckoutDetails", () => {
         customerPhone: "0770000000",
         deliveryAddress: "\n  ",
         deliveryCity: " ",
+        deliveryDistrict: "colombo",
       }),
     ).toMatchObject({
       customerName: expect.any(String),

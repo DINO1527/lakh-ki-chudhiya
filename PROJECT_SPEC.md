@@ -1,9 +1,13 @@
 # Lakh Ki Chudhiya — Agent Development Specification
 
+Owner delivery amendment (2026-12-07): delivery is priced once per order from the selected Sri Lankan district. Each district configures its base fee, included shipment weight and COD availability/service fee. Products store average weight in grams per complete sellable set; product delivery/COD controls are retired. Above the district allowance, staff review and record any additional fee before confirmation/payment. Account and Checkout share a private address book with district selection. Historical order totals stay unchanged. See docs/DISTRICT_DELIVERY.md (or DISTRICT_DELIVERY.md from docs).
+
 **Version:** 1.1 | **Date:** 2026-11-18 | **Status:** Initial implementation brief  
 **Target:** Codex or compatible repository coding agent  
 **Product:** Single-store e-commerce platform for handcrafted lac bangles  
 **Deployment:** Cloudflare Workers, Supabase and free-tier-first infrastructure
+
+**Owner checkout amendment — 2026-12-03:** New checkout offers cash on delivery and hosted card payment, replacing the seller/manual payment choice. WhatsApp remains optional support and historical order data, rather than a checkout requirement. No payment credentials are added now. Card processing uses the guarded PayHere boundary in ADR 0010 and stays unavailable until environment-specific configuration and sandbox acceptance. COD retains store/product eligibility and an optional store total limit. Staff confirmation reserves stock before card payment can start; verified payment is required before card dispatch. This supersedes the WhatsApp-only launch/deferred-card statements below only for this requested scope. No other stage/release gate is waived. See `docs/PAYMENTS.md`.
 
 ## 1. Mission and operating instructions
 

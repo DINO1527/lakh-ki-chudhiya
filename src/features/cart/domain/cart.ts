@@ -10,6 +10,15 @@ export type CartItem = {
   quantity: number;
 };
 
+/** Match the database checkout cleanup: keep lines edited while an order was saving. */
+export function removeSubmittedCartItems(
+  current: readonly CartItem[],
+  submitted: readonly CartItem[],
+): CartItem[] {
+  const quantities = new Map(submitted.map((item) => [item.variantId, item.quantity]));
+  return current.filter((item) => quantities.get(item.variantId) !== item.quantity);
+}
+
 export type CartQuoteItem = {
   variant_id: string;
   product_id?: string;
@@ -31,6 +40,11 @@ export type CartProductPreview = {
 };
 
 export type CartQuote = {
+  cod_fee_minor?: number;
+  shipment_weight_grams?: number;
+  included_weight_grams?: number;
+  additional_delivery_review?: boolean;
+  district_name?: string;
   items: CartQuoteItem[];
   subtotal_minor: number;
   discount_minor?: number;
@@ -40,8 +54,10 @@ export type CartQuote = {
   offer_name?: string | null;
   offer_discount_basis_points?: number | null;
   delivery_fee_configured?: boolean;
+  weight_configured?: boolean;
   cod_available?: boolean;
-  online_payment_available?: false;
+  online_payment_available?: boolean;
+  card_enabled?: boolean;
   whatsapp_configured?: boolean;
   all_available: boolean;
   quote_hash: string;

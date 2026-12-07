@@ -1,5 +1,11 @@
 # Design system — Royal Indian luxury / modern editorial
 
+## Owner purchase flow refinement — 2026-12-06
+
+Quick View and product details keep Add to bag and Buy now available before size selection. Either opens the shared bottom sheet for size and complete-set quantity, with an explicit confirmation matching the chosen intent. This supersedes the earlier size-selection jump before enabling purchase. Use labelled native radio options, disabled unavailable sizes, minus/plus quantity controls, current availability checks, inline retry feedback, safe-area padding and a sticky sheet confirmation. Subtract quantities already in the bag from the server allowance; adding never reserves stock. Preserve Quick View and restore focus when its nested sheet closes. Buy now includes existing bag items in checkout.
+
+Quick View fetches up to twenty published photos on opening; catalogue cards keep their single-image payload. The shared gallery supports touch swipes, thumbnails, previous/next controls, photo count and enlargement. Keep vertical scrolling, pinch zoom and keyboard access available. White surfaces and burgundy actions apply at phone, tablet and desktop sizes; entrance motion respects reduced-motion preference.
+
 ## Owner authentication direction — 2026-12-03
 
 The shared page canvas and base surfaces are white, including bottom scroll space and mobile safe areas. Contain route margins inside the storefront shell; intentional burgundy scene/footer sections keep their own surfaces. Order details show a six-segment burgundy progress bar with the current and next stage, plus an expandable stage list. Exceptions do not imply successful delivery. Review reminders follow verified delivery and missing eligible reviews, appear in account overview/history/details, and clear after submission without waiting for moderation. Use calm inline prompts rather than interrupting dialogs or repeated toasts.
@@ -24,7 +30,7 @@ Use semantic CSS variables, surface/text/action/error/focus tokens, not scattere
 - Home: compact brand header, collection navigation, editorial hero with optional rotating bangle, featured collections, real best sellers, craftsmanship story, actual approved reviews, support/footer.
 - Catalogue: filter drawer on mobile, visible filter chips, sort, grid responsive to viewport, product photo ratios consistent, quick view using accessible dialog.
 - Product: responsive gallery, optional 360/3D viewer, title, genuine rating, LKR price, swatches with accessible names, size guide, stock/quantity, cart/wishlist, care and delivery info, related items; sticky mobile CTA only if it does not obscure content.
-- Checkout: calm form, itemized quote, WhatsApp confirmation expectation, accessible validation, order summary and reopen/copy action. No misleading Pay Now button.
+- Checkout: calm form, itemized quote, card/COD selection, accessible validation and saved-order recovery. Unavailable methods explain their state. Place order does not claim payment; card payment opens after staff confirmation/reservation. Order details show verified payment status and explicit refresh/recovery. WhatsApp is optional support.
 - Account/reviews: readable history and status, clear eligibility and errors. Admin: navigation, filters, accessible data table, product draft preview, inventory adjustments with reason, order status actions and confirmation dialogs.
 
 ## Reusable library
@@ -59,3 +65,26 @@ Phones use a dedicated Back/title/bag toolbar, a floating catalogue navigation d
 ## Order and review refinement — 2026-12-03
 
 Order details use a clear status panel, saved-item cards, delivery snapshot and a separate payment/price summary. Desktop places the summary beside the details; phones stack them. Review editing belongs to order details. Each purchased item shows its saved review and moderation state, with one active editor across the order. Touch-sized star choices, a character counter, explicit moderation copy, disabled pending actions, inline failures and return-to-trigger focus replace repeated always-open forms. Package/number markers identify immutable order items without inventing product-photo snapshots.
+
+## Admin stock and fulfilment direction — 2026-12-03
+
+Use compact labelled icon actions and content-only loading inside the persistent admin shell. Stock uses Add/Remove, +/- steps, numeric on-hand/reserved/available quantities and a before/after preview. Orders emphasise confirmation, dispatch and explicit delivery confirmation; preparation steps can be recorded atomically by Dispatch. Payment stays separate. Return inspection shows the classified count and restores only verified sellable sets. A shared lazy-loaded Lottie library supplies success/error/save/confirm/delivery/processing feedback with static reduced-motion alternatives. Storefront loading is scoped to the storefront route group.
+
+
+## Owner scrolling and footer refinement — 2026-12-03
+
+The owner requested uninterrupted homepage scrolling and a smaller useful footer. This supersedes the earlier section-reading holds and pinned sculpture chapter: all homepage sections remain in normal flow on desktop and phones. Preserve the scroll-linked 3D sculpture, native touch momentum, reduced-motion/static paths and responsive navigation tone. Shopping headings/cards/images remain immediately visible without scroll wipes or staggered hidden content; editorial artwork uses only a small vertical parallax. Image completion must not repeatedly refresh scroll geometry.
+
+The footer uses a compact burgundy brand/social, shopping help and contact layout, with a short policy row. Omit the oversized invitation and decorative signature. Use existing store contact details and a validated configured WhatsApp number. Instagram/Facebook account URLs are explicitly owner-requested placeholders until replaced. Back to top targets the document start above the header. Ordinary copy and buttons hide insertion carets while text entry, selection and keyboard focus remain available.
+
+## District delivery and saved address direction — 2026-12-07
+
+Product details and Quick View no longer show a fixed product delivery or COD price. Product editors request average packed grams per complete set. District settings use disclosure forms on /admin/delivery with explicit enablement, base LKR fee, optional COD LKR service fee and included grams. Keep disabled/unconfigured districts visible for setup; use no invented rates.
+
+Checkout offers existing saved addresses and a new-address choice; district is separate from city/town. Optional save-to-account/default is explicit. The summary shows shipment grams, one delivery fee, COD service charge only for COD, and an above-allowance warning explaining staff confirmation. Account profile has separate personal and address forms. Failed new form saves preserve entered values. Admin Orders labels extra delivery separately from the saved base and COD charges, and accepts zero to finish weight review.
+
+## Delivery and address UI refinement — 2026-12-07
+
+Delivery settings use a searchable district list, availability filter, summary metrics and focused rate editor. Show delivery, optional COD fee and included grams together; the owner edits one district at a time. Preserve inputs after errors and block dismissal while saving. Customer addresses use compact cards, a default badge, focused add/edit dialogs and explicit removal confirmation. Incomplete legacy addresses show a district prompt.
+
+Checkout uses selectable saved-address cards, grouped recipient/address fields, payment choices and a compact image/size/quantity summary. Prefill the preferred address and quote that district. An address change refreshes the total immediately; hide the previous total and block submission until the matching quote arrives. Explicitly clearing the district must never silently reuse the default. Keep pending/error/retry states visible and customer copy brief. Order receipts list base delivery, nonzero COD and nonzero extra delivery once each, without a duplicate combined delivery row. Shipment grams belong in administration.

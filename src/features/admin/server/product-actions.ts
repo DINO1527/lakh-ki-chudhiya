@@ -21,8 +21,7 @@ export async function createProduct(formData: FormData): Promise<never> {
   const material = formText(formData, "material", 160);
   const careInstructions = formText(formData, "care_instructions", 2_000);
   const setCount = positiveInteger(formText(formData, "set_count", 8), 32);
-  const deliveryFeeMinor = parseOptionalDeliveryFee(formData);
-  const codEnabled = formData.get("cod_enabled") === "on";
+  const weight = positiveInteger(formText(formData, "average_set_weight_grams", 12), 1000000);
   if (
     !title ||
     !slug ||
@@ -31,7 +30,7 @@ export async function createProduct(formData: FormData): Promise<never> {
     careInstructions === null ||
     !setCount ||
     setCount < 2 ||
-    deliveryFeeMinor === undefined
+    !weight
   ) {
     redirect("/admin/products/new?error=invalid");
   }
@@ -61,8 +60,8 @@ export async function createProduct(formData: FormData): Promise<never> {
       material,
       care_instructions: careInstructions,
       set_count: setCount,
-      delivery_fee_minor: deliveryFeeMinor,
-      cod_enabled: codEnabled,
+      delivery_fee_minor: 0,
+      average_set_weight_grams: weight,
       sort_order: sortOrder,
     })
     .select("id")
@@ -108,8 +107,7 @@ async function saveProductDetails(
   const careInstructions = formText(formData, "care_instructions", 2_000);
   const setCount = positiveInteger(formText(formData, "set_count", 8), 32);
   const sortOrder = integer(formText(formData, "sort_order", 12));
-  const deliveryFeeMinor = parseOptionalDeliveryFee(formData);
-  const codEnabled = formData.get("cod_enabled") === "on";
+  const weight = positiveInteger(formText(formData, "average_set_weight_grams", 12), 1000000);
   const reviewsEnabled = formData.get("reviews_enabled") === "on";
   if (
     typeof productId !== "string" ||
@@ -124,7 +122,7 @@ async function saveProductDetails(
     sortOrder === null ||
     sortOrder < 0 ||
     sortOrder > 100_000 ||
-    deliveryFeeMinor === undefined
+    !weight
   ) {
     if (typeof productId === "string" && UUID_PATTERN.test(productId)) {
       redirectToProductEditor(productId, currentSection, "error=invalid");
@@ -133,47 +131,30 @@ async function saveProductDetails(
   }
 
   const { supabase } = await requireStaff();
-  const { error: reviewSettingsError } = await supabase
+  const { data: currentProduct, error: readError } = await supabase
     .from("products")
-    .select("reviews_enabled")
+    .select("sort_order")
     .eq("id", productId)
     .maybeSingle();
-  const reviewSettingMissing = ["PGRST204", "42703", "42501"].includes(
-    reviewSettingsError?.code ?? "",
-  );
-  if (reviewSettingsError && !reviewSettingMissing) {
-    logAdminActionFailure("updateProductReviewSetting", "products", reviewSettingsError.code);
+  if (readError || !currentProduct) {
+    logAdminActionFailure("readProductForSave", "products", readError?.code);
     redirectToProductEditor(productId, currentSection, "error=save");
   }
-
-  const productFields = {
-    title,
-    slug,
-    description,
-    material,
-    care_instructions: careInstructions,
-    set_count: setCount,
-    delivery_fee_minor: deliveryFeeMinor,
-    cod_enabled: codEnabled,
-  };
-  const { error } = reviewSettingsError
-    ? await supabase.from("products").update(productFields).eq("id", productId)
-    : await supabase
-        .from("products")
-        .update({ ...productFields, reviews_enabled: reviewsEnabled })
-        .eq("id", productId);
-
-  if (error) {
-    logAdminActionFailure("updateProduct", "products", error.code);
-    redirectToProductEditor(productId, currentSection, "error=save");
-  }
-  const { error: orderError } = await supabase.rpc("move_product_display_order", {
+  const { error } = await supabase.rpc("save_product_shipping_details", {
     p_product_id: productId,
-    p_sort_order: sortOrder,
+    p_title: title,
+    p_slug: slug,
+    p_description: description,
+    p_material: material,
+    p_care_instructions: careInstructions,
+    p_set_count: setCount,
+    p_average_set_weight_grams: weight,
+    p_reviews_enabled: reviewsEnabled,
+    p_sort_order: currentProduct.sort_order === sortOrder ? null : sortOrder,
   });
-  if (orderError) {
-    logAdminActionFailure("moveProductDisplayOrder", "products", orderError.code);
-    redirectToProductEditor(productId, currentSection, "error=order");
+  if (error) {
+    logAdminActionFailure("saveProductDetails", "products", error.code);
+    redirectToProductEditor(productId, currentSection, "error=save");
   }
   revalidateCatalogue(productId);
   redirectToProductEditor(productId, nextSection, "saved=1");
@@ -627,12 +608,4 @@ function buildProductListLocation(
   }
   query.set(resultKey, result);
   return `/admin/products?${query.toString()}`;
-}
-
-function parseOptionalDeliveryFee(formData: FormData): number | null | undefined {
-  const value = formText(formData, "delivery_fee_lkr", 12);
-  if (value === null) return undefined;
-  if (value === "") return null;
-  const minor = lkrToMinor(value);
-  return minor === null ? undefined : minor;
 }

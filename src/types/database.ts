@@ -1,3 +1,4 @@
+import type { District, SavedAddress } from "@/features/delivery/domain/types";
 // Keep in sync with the checked-in catalogue migration. Replace with
 // `supabase gen types typescript` output when the approved CLI is available.
 type RelationshipDefinition = {
@@ -69,6 +70,16 @@ type Json = string | number | boolean | null | { [key: string]: Json | undefined
 export type Database = {
   public: {
     Tables: {
+      delivery_rate_events: TableDefinition<{
+        id: string;
+        district_code: string;
+        actor_id: string | null;
+        previous_rate: Json;
+        new_rate: Json;
+        created_at: string;
+      }>;
+      delivery_districts: TableDefinition<District>;
+      customer_addresses: TableDefinition<SavedAddress>;
       stage0_smoke: TableDefinition<{
         id: string;
         label: string;
@@ -92,6 +103,7 @@ export type Database = {
         material: string;
         care_instructions: string;
         set_count: number;
+        average_set_weight_grams: number | null;
         delivery_fee_minor: number | null;
         cod_enabled: boolean;
         reviews_enabled: boolean;
@@ -143,9 +155,27 @@ export type Database = {
       store_settings: TableDefinition<{
         singleton: boolean;
         cod_enabled: boolean;
+        card_enabled: boolean;
+        cod_max_total_minor: number | null;
         whatsapp_number: string | null;
         updated_at: string;
       }>;
+      card_payment_attempts: TableDefinition<
+        {
+          id: string;
+          order_id: string;
+          amount_minor: number;
+          currency: string;
+          mode: "sandbox" | "live";
+          merchant_id: string;
+          state: "pending" | "paid" | "failed" | "cancelled" | "review";
+          provider_payment_id: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        never,
+        never
+      >;
       offers: TableDefinition<{
         id: string;
         name: string;
@@ -186,6 +216,18 @@ export type Database = {
         created_at: string;
         updated_at: string;
       }>;
+      inventory_adjustment_requests: TableDefinition<
+        {
+          idempotency_key: string;
+          variant_id: string;
+          actor_user_id: string | null;
+          quantity_delta: number;
+          reason: string;
+          created_at: string;
+        },
+        never,
+        never
+      >;
       inventory_movements: TableDefinition<{
         id: string;
         variant_id: string;
@@ -247,6 +289,12 @@ export type Database = {
         customer_email: string;
         customer_phone: string;
         delivery_address: string;
+        district_code: string | null;
+        district_name_snapshot: string | null;
+        shipment_weight_grams: number | null;
+        base_delivery_fee_minor: number | null;
+        cod_fee_minor: number;
+        additional_delivery_review: boolean;
         delivery_city: string;
         delivery_postal_code: string;
         delivery_note: string;
@@ -257,14 +305,14 @@ export type Database = {
         total_minor: number | null;
         status: OrderStatus;
         payment_status: PaymentStatus;
-        payment_method: "manual" | "cod";
+        payment_method: "manual" | "cod" | "card";
         offer_id: string | null;
         offer_name_snapshot: string | null;
         offer_discount_basis_points: number | null;
         quote_hash: string | null;
         payment_refunded_at: string | null;
         payment_refund_note: string | null;
-        channel: "whatsapp";
+        channel: "whatsapp" | "web";
         created_at: string;
         updated_at: string;
       }>;
@@ -278,6 +326,7 @@ export type Database = {
         unit_price_minor: number;
         quantity: number;
         set_count_snapshot: number;
+        set_weight_grams_snapshot: number | null;
         line_total_minor: number;
         created_at: string;
       }>;
@@ -335,6 +384,98 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      set_order_delivery_surcharge: {
+        Args: { p_order_id: string; p_extra_minor: number; p_reason: string };
+        Returns: undefined;
+      };
+      quote_delivery_cart: {
+        Args: { p_items: Json; p_district_code?: string | null; p_payment_method?: string };
+        Returns: Json;
+      };
+      create_district_order: {
+        Args: Database["public"]["Functions"]["create_order_with_quote"]["Args"] & {
+          p_district_code: string;
+        };
+        Returns: Json;
+      };
+      save_product_shipping_details: {
+        Args: Omit<
+          Database["public"]["Functions"]["save_product_details"]["Args"],
+          "p_delivery_fee_minor" | "p_cod_enabled"
+        > & { p_average_set_weight_grams: number };
+        Returns: undefined;
+      };
+      save_delivery_district: {
+        Args: {
+          p_code: string;
+          p_delivery_fee_minor: number;
+          p_cod_fee_minor: number;
+          p_included_weight_grams: number;
+          p_cod_enabled: boolean;
+          p_is_active: boolean;
+          p_expected_updated_at: string;
+        };
+        Returns: undefined;
+      };
+      save_customer_address: {
+        Args: {
+          p_id: string | null;
+          p_label: string;
+          p_recipient_name: string;
+          p_phone: string;
+          p_address: string;
+          p_city: string;
+          p_district_code: string;
+          p_postal_code: string;
+          p_is_default: boolean;
+        };
+        Returns: string;
+      };
+      get_public_product_covers: {
+        Args: { p_product_ids: string[] };
+        Returns: {
+          id: string;
+          product_id: string;
+          storage_path: string;
+          alt_text: string;
+          sort_order: number;
+        }[];
+      };
+      save_product_details: {
+        Args: {
+          p_product_id: string;
+          p_title: string;
+          p_slug: string;
+          p_description: string;
+          p_material: string;
+          p_care_instructions: string;
+          p_set_count: number;
+          p_delivery_fee_minor: number | null;
+          p_cod_enabled: boolean;
+          p_reviews_enabled: boolean;
+          p_sort_order: number | null;
+        };
+        Returns: undefined;
+      };
+      get_public_review_summaries: {
+        Args: { p_product_ids: string[] };
+        Returns: { product_id: string; average_rating: number; review_count: number }[];
+      };
+      get_admin_customer_page: { Args: { p_page: number }; Returns: Json };
+      get_related_product_ids: {
+        Args: { p_product_id: string; p_collection_id?: string | null };
+        Returns: { product_id: string }[];
+      };
+      get_public_purchase_options: {
+        Args: { p_product_id: string };
+        Returns: {
+          id: string;
+          size_code: string | null;
+          inner_diameter_mm: number | null;
+          price_minor: number;
+          purchase_limit: number;
+        }[];
+      };
       move_product_display_order: {
         Args: { p_product_id: string; p_sort_order: number };
         Returns: undefined;
@@ -474,9 +615,27 @@ export type Database = {
           p_guest_access_hash?: string | null;
           p_idempotency_key: string;
           p_items: Json;
-          p_payment_method?: "manual" | "cod";
+          p_payment_method?: "cod" | "card";
         };
         Returns: Json;
+      };
+      adjust_inventory_once: {
+        Args: {
+          p_variant_id: string;
+          p_quantity_delta: number;
+          p_reason: string;
+          p_idempotency_key: string;
+        };
+        Returns: undefined;
+      };
+      advance_admin_order: {
+        Args: {
+          p_order_id: string;
+          p_expected_status: string;
+          p_next_status: string;
+          p_reason: string;
+        };
+        Returns: string;
       };
       transition_order: {
         Args: { p_order_id: string; p_next_status: string; p_reason: string };
@@ -490,8 +649,40 @@ export type Database = {
         Args: { p_reference: string; p_access_hash: string };
         Returns: Json;
       };
-      save_commerce_settings: {
-        Args: { p_whatsapp_number: string | null; p_cod_enabled: boolean };
+      save_payment_settings: {
+        Args: {
+          p_whatsapp_number: string | null;
+          p_cod_enabled: boolean;
+          p_card_enabled: boolean;
+          p_cod_max_total_minor: number | null;
+          p_expected_updated_at: string;
+        };
+        Returns: undefined;
+      };
+      begin_card_payment: {
+        Args: {
+          p_reference: string;
+          p_customer_id: string | null;
+          p_guest_access_hash: string | null;
+          p_mode: string;
+          p_merchant_id: string;
+        };
+        Returns: Json;
+      };
+      close_uncharged_card_attempt: {
+        Args: { p_attempt_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      apply_card_payment_notification: {
+        Args: {
+          p_attempt_id: string;
+          p_payment_id: string;
+          p_amount_minor: number;
+          p_currency: string;
+          p_status_code: number;
+          p_mode: string;
+          p_merchant_id: string;
+        };
         Returns: undefined;
       };
       save_customer_account_details: {

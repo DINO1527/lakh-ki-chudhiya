@@ -2,269 +2,353 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, LoaderCircle, Ruler, ShoppingBag, X } from "lucide-react";
+import { LoaderCircle, Minus, Plus, Ruler, ShoppingBag, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useCart } from "@/features/cart/components/cart-provider";
-import { CART_ITEM_LIMIT, CART_QUANTITY_LIMIT } from "@/features/cart/domain/cart";
+import { CART_ITEM_LIMIT } from "@/features/cart/domain/cart";
 import { formatLkrPrice, formatVariantLabel, type ProductVariant } from "../domain/product-variant";
+import { remainingPurchaseQuantity, type PurchaseVariant } from "../domain/purchase-selection";
+import { fetchPurchaseOptions } from "./purchase-options-request";
 
 type VariantPickerProps = {
+  productId: string;
+  productTitle: string;
   variants: readonly ProductVariant[];
 };
 
-type ProductActionNotice = {
-  kind: "success" | "error" | "loading";
-  message: string;
-};
-
-export function VariantPicker({ variants }: VariantPickerProps) {
+export function VariantPicker({ productId, productTitle, variants }: VariantPickerProps) {
   const router = useRouter();
   const titleId = useId();
   const quantityId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const submitting = useRef(false);
   const { addItem, hydrated, items, syncsToAccount, syncState } = useCart();
-  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [intent, setIntent] = useState<"add" | "buy" | null>(null);
+  const [options, setOptions] = useState<PurchaseVariant[]>([]);
+  const [selectedId, setSelectedId] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const [feedback, setFeedback] = useState<ProductActionNotice | null>(null);
-  const [awaitingAccountSync, setAwaitingAccountSync] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [awaitingSync, setAwaitingSync] = useState(false);
   const [checkoutPending, startCheckout] = useTransition();
-  const sizeOptionsRef = useRef<HTMLUListElement>(null);
-  const selectedVariant = variants.find(
-    (variant) => variant.id === selectedVariantId && variant.isAvailable,
-  );
-  const quantityIsValid =
-    Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= CART_QUANTITY_LIMIT;
-  const notice = awaitingAccountSync
+  const selected = options.find((variant) => variant.id === selectedId);
+  const inBag = (id: string) => items.find((item) => item.variantId === id)?.quantity ?? 0;
+  const maxQuantity = selected ? remainingPurchaseQuantity(selected, inBag(selected.id)) : 0;
+  const bagFull = items.length >= CART_ITEM_LIMIT && !inBag(selectedId);
+  const valid =
+    Boolean(selected) &&
+    Number.isSafeInteger(quantity) &&
+    quantity >= 1 &&
+    quantity <= maxQuantity &&
+    !bagFull;
+  const syncMessage = awaitingSync
     ? syncState === "saved"
-      ? { kind: "success" as const, message: "Your bag is up to date." }
+      ? "Your bag is up to date."
       : syncState === "error"
-        ? {
-            kind: "error" as const,
-            message:
-              "This item is saved on this device, but your account bag could not sync. Open your bag to try again.",
-          }
-        : { kind: "loading" as const, message: "Saving your bag to your account…" }
-    : feedback;
-  const noticeKind = notice?.kind;
+        ? "Saved on this device. Account sync failed; open your bag to retry."
+        : "Saving your bag to your account…"
+    : notice;
 
-  useEffect(() => {
-    if (noticeKind !== "success" && noticeKind !== "error") return;
-    const timeout = window.setTimeout(() => {
-      if (awaitingAccountSync) setAwaitingAccountSync(false);
-      else setFeedback(null);
-    }, 6500);
-    return () => window.clearTimeout(timeout);
-  }, [awaitingAccountSync, noticeKind]);
+  useEffect(() => () => request.current?.abort(), []);
 
-  function addSelectedItem(buyNow = false) {
-    if (!selectedVariant || !quantityIsValid || !hydrated || checkoutPending) return;
-    const existing = items.find((item) => item.variantId === selectedVariant.id);
-    if (!existing && items.length >= CART_ITEM_LIMIT) {
-      setFeedback({
-        kind: "error",
-        message: `Your bag can contain up to ${CART_ITEM_LIMIT} different sizes. Remove an item before adding another.`,
-      });
-      return;
-    }
+  function close() {
+    request.current?.abort();
+    dialog.current?.close();
+    setIntent(null);
+    setLoading(false);
+    setSaving(false);
+    submitting.current = false;
+  }
 
-    const addedQuantity = quantity;
-    if (quantity + (existing?.quantity ?? 0) > CART_QUANTITY_LIMIT) {
-      setFeedback({
-        kind: "error",
-        message: `Your bag already has ${existing?.quantity ?? 0} sets for this size. Choose a quantity that keeps the total at ${CART_QUANTITY_LIMIT} or fewer.`,
-      });
-      return;
-    }
-
+  async function refresh() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setError("");
     try {
-      setFeedback(null);
-      setAwaitingAccountSync(syncsToAccount);
-      addItem(selectedVariant.id, addedQuantity);
-      if (buyNow) startCheckout(() => router.push("/checkout"));
-      if (!syncsToAccount) {
-        setFeedback({
-          kind: "success",
-          message: `${addedQuantity} complete ${addedQuantity === 1 ? "set" : "sets"} added to your bag.`,
-        });
-      }
+      const result = await fetchPurchaseOptions(productId, controller.signal);
+      if (!controller.signal.aborted) setOptions(result.variants);
     } catch {
-      setAwaitingAccountSync(false);
-      setFeedback({ kind: "error", message: "We could not update your bag. Please try again." });
+      if (!controller.signal.aborted) {
+        setOptions([]);
+        setError("We couldn’t check availability. Please try again.");
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
+  function open(nextIntent: "add" | "buy") {
+    setIntent(nextIntent);
+    setSelectedId("");
+    setQuantity(1);
+    setOptions([]);
+    setNotice("");
+    setAwaitingSync(false);
+    dialog.current?.showModal();
+    void refresh();
+  }
+
+  async function confirm() {
+    if (!selected || !valid || !hydrated || submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setError("");
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const result = await fetchPurchaseOptions(productId, controller.signal);
+      if (controller.signal.aborted) return;
+      setOptions(result.variants);
+      const fresh = result.variants.find((variant) => variant.id === selected.id);
+      if (!fresh || quantity > remainingPurchaseQuantity(fresh, inBag(selected.id))) {
+        setError("Availability changed. Review the size and quantity before trying again.");
+        return;
+      }
+      if (fresh.priceMinor !== selected.priceMinor) {
+        setError("The price changed. Review the updated price and confirm again.");
+        return;
+      }
+      addItem(fresh.id, quantity);
+      const buyNow = intent === "buy";
+      setAwaitingSync(syncsToAccount);
+      setNotice(`${quantity} complete ${quantity === 1 ? "set" : "sets"} added to your bag.`);
+      close();
+      if (buyNow) startCheckout(() => router.push("/checkout"));
+    } catch {
+      if (!controller.signal.aborted)
+        setError("We couldn’t confirm availability. Your bag hasn’t changed. Please try again.");
+    } finally {
+      if (!controller.signal.aborted) {
+        submitting.current = false;
+        setSaving(false);
+      }
     }
   }
 
   return (
-    <section aria-labelledby={titleId} className="variant-picker">
-      <div className="variant-picker__heading">
-        <div>
-          <p className="eyebrow">Your perfect fit</p>
-          <h2 className="variant-picker__title" id={titleId}>
-            Choose a size
-          </h2>
-        </div>
-        <Link className="variant-picker__size-guide" href="/size-guide">
-          <Ruler aria-hidden="true" size={16} />
-          <span>Size guide</span>
-        </Link>
-      </div>
-      <ul className="variant-picker__list" ref={sizeOptionsRef}>
-        {variants.map((variant) => {
-          const selected = variant.id === selectedVariantId && variant.isAvailable;
-
-          return (
-            <li key={variant.id}>
-              <button
-                aria-pressed={selected}
-                className="variant-option"
-                disabled={!variant.isAvailable}
-                onClick={() => {
-                  setSelectedVariantId(variant.id);
-                  setFeedback(null);
-                }}
-                type="button"
-              >
-                <span className="variant-option__label">{formatVariantLabel(variant)}</span>
-                <span className="variant-option__price">{formatLkrPrice(variant.priceMinor)}</span>
-                {!variant.isAvailable && (
-                  <span className="variant-option__availability">Out of stock</span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <p aria-live="polite" className="variant-picker__selection">
-        {selectedVariant
-          ? `${formatVariantLabel(selectedVariant)} · ${formatLkrPrice(selectedVariant.priceMinor)}`
-          : "Select an available size to see its price."}
-      </p>
-      <div className="cart-add-row">
-        <label className="admin-field cart-add-row__quantity" htmlFor={quantityId}>
-          <span>Complete sets</span>
-          <input
-            aria-describedby={`${quantityId}-hint`}
-            aria-invalid={!quantityIsValid}
-            id={quantityId}
-            max={CART_QUANTITY_LIMIT}
-            min="1"
-            onChange={(event) => {
-              setQuantity(Number(event.target.value));
-              setFeedback(null);
-            }}
-            step="1"
-            type="number"
-            value={quantity}
-          />
-        </label>
-        <p
-          className={`variant-picker__quantity-hint${quantityIsValid ? "" : " is-invalid"}`}
-          id={`${quantityId}-hint`}
+    <section className="variant-picker">
+      <p className="purchase-flow-hint">Choose your size and quantity after tapping below.</p>
+      <div className="variant-picker__actions purchase-triggers">
+        <button
+          aria-haspopup="dialog"
+          className="button button--primary variant-picker__submit"
+          disabled={!hydrated || checkoutPending}
+          onClick={() => open("add")}
+          type="button"
         >
-          {quantityIsValid
-            ? `Choose 1–${CART_QUANTITY_LIMIT} complete sets. Stock is confirmed again before order confirmation.`
-            : `Enter a whole number from 1 to ${CART_QUANTITY_LIMIT}.`}
+          <ShoppingBag aria-hidden="true" size={18} /> Add to bag
+        </button>
+        <button
+          aria-haspopup="dialog"
+          className="button button--quiet"
+          disabled={!hydrated || checkoutPending}
+          onClick={() => open("buy")}
+          type="button"
+        >
+          {checkoutPending ? "Opening checkout…" : "Buy now"}
+        </button>
+      </div>
+      {!variants.some((variant) => variant.isAvailable) && (
+        <p className="purchase-flow-hint">
+          Currently unavailable. Open size selection to check the latest stock.
         </p>
-        <div className="variant-picker__actions" data-selected={selectedVariant ? "true" : "false"}>
-          {selectedVariant ? (
-            <div className="variant-picker__bar-detail">
-              <span>
-                {formatVariantLabel(selectedVariant)} · {quantity} {quantity === 1 ? "set" : "sets"}
-              </span>
-              <strong>{formatLkrPrice(selectedVariant.priceMinor)} / set</strong>
+      )}
+      <p className="variant-picker__checkout-note">
+        Buy now adds your selection to your bag and opens checkout for all bag items.
+      </p>
+      {syncMessage && (
+        <p aria-live="polite" className="purchase-notice" role="status">
+          {syncMessage} <Link href="/cart">View bag</Link>
+        </p>
+      )}
+      <dialog
+        aria-labelledby={titleId}
+        className="purchase-sheet"
+        data-lenis-prevent
+        ref={dialog}
+        onCancel={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }}
+        onClose={() => {
+          if (intent) close();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        <div className="purchase-sheet__surface" aria-busy={loading || saving}>
+          <header className="purchase-sheet__header">
+            <div>
+              <p className="eyebrow">{productTitle}</p>
+              <h2 id={titleId}>Choose size & quantity</h2>
             </div>
-          ) : (
             <button
-              className="button button--primary variant-picker__jump"
-              disabled={!variants.some((variant) => variant.isAvailable)}
-              onClick={() => {
-                sizeOptionsRef.current?.scrollIntoView({
-                  block: "center",
-                  behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                    ? "instant"
-                    : "smooth",
-                });
-                sizeOptionsRef.current
-                  ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
-                  ?.focus({ preventScroll: true });
-              }}
+              autoFocus
+              aria-label="Close size selection"
+              className="purchase-sheet__close"
+              type="button"
+              onClick={close}
+            >
+              <X aria-hidden="true" size={22} />
+            </button>
+          </header>
+          <Link className="variant-picker__size-guide" href="/size-guide">
+            <Ruler aria-hidden="true" size={16} /> Size guide
+          </Link>
+          {loading ? (
+            <p role="status" className="purchase-sheet__loading">
+              <LoaderCircle aria-hidden="true" className="icon-spin" size={20} /> Checking sizes and
+              availability…
+            </p>
+          ) : (
+            <>
+              <fieldset className="purchase-sheet__sizes" disabled={saving}>
+                <legend>Size</legend>
+                {options.map((variant) => {
+                  const remaining = remainingPurchaseQuantity(variant, inBag(variant.id));
+                  const full = !inBag(variant.id) && items.length >= CART_ITEM_LIMIT;
+                  return (
+                    <label
+                      className="purchase-size"
+                      data-unavailable={remaining === 0 || full}
+                      key={variant.id}
+                    >
+                      <input
+                        checked={selectedId === variant.id}
+                        disabled={remaining === 0 || full}
+                        name={`${titleId}-size`}
+                        onChange={() => {
+                          setSelectedId(variant.id);
+                          setQuantity(1);
+                          setError("");
+                        }}
+                        type="radio"
+                        value={variant.id}
+                      />
+                      <span>
+                        <strong>{formatVariantLabel(variant)}</strong>
+                        <small>
+                          {remaining === 0
+                            ? variant.purchaseLimit === 0
+                              ? "Out of stock"
+                              : "Available stock already in your bag"
+                            : full
+                              ? "Bag is full"
+                              : `Up to ${remaining} ${remaining === 1 ? "set" : "sets"} available to add`}
+                        </small>
+                      </span>
+                      <span>{formatLkrPrice(variant.priceMinor)}</span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+              {!options.length && !error && <p role="status">No sizes are currently available.</p>}
+              <div className="purchase-sheet__quantity">
+                <label htmlFor={quantityId}>Complete sets</label>
+                <div className="purchase-stepper">
+                  <button
+                    aria-label="Decrease quantity"
+                    disabled={!selected || saving || quantity <= 1}
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    type="button"
+                  >
+                    <Minus aria-hidden="true" size={18} />
+                  </button>
+                  <input
+                    aria-describedby={`${quantityId}-hint`}
+                    aria-invalid={Boolean(selected) && !valid}
+                    disabled={!selected || saving || maxQuantity === 0}
+                    id={quantityId}
+                    inputMode="numeric"
+                    min={1}
+                    max={maxQuantity || 1}
+                    step={1}
+                    type="number"
+                    value={quantity}
+                    onChange={(event) => {
+                      setQuantity(Number(event.target.value));
+                      setError("");
+                    }}
+                  />
+                  <button
+                    aria-label="Increase quantity"
+                    disabled={!selected || saving || quantity >= maxQuantity}
+                    onClick={() => setQuantity(Math.min(maxQuantity, quantity + 1))}
+                    type="button"
+                  >
+                    <Plus aria-hidden="true" size={18} />
+                  </button>
+                </div>
+              </div>
+              <p className="purchase-flow-hint" id={`${quantityId}-hint`}>
+                {selected
+                  ? maxQuantity === 0
+                    ? selected.purchaseLimit === 0
+                      ? "This size is now out of stock. Choose another available size."
+                      : "All available sets for this size are already in your bag."
+                    : `Enter 1–${maxQuantity} complete sets. ${inBag(selected.id)} already in your bag.`
+                  : "Select an available size to choose the quantity."}
+              </p>
+              {selected && !valid && (
+                <p className="form-message form-message--error">
+                  {bagFull
+                    ? "Your bag is full. Remove a size before adding another."
+                    : maxQuantity === 0
+                      ? "No more sets of this size can be added."
+                      : `Choose a whole quantity between 1 and ${maxQuantity}.`}
+                </p>
+              )}
+            </>
+          )}
+          {error && (
+            <div role="alert" className="form-message form-message--error">
+              <p>{error}</p>
+              {!options.length && (
+                <button
+                  className="button button--quiet"
+                  disabled={loading || saving}
+                  onClick={() => void refresh()}
+                  type="button"
+                >
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+          <p className="purchase-flow-hint">
+            Adding to your bag does not reserve stock. Availability is checked again before order
+            confirmation.
+          </p>
+          <footer className="purchase-sheet__footer">
+            {selected && valid && (
+              <p>
+                {formatVariantLabel(selected)} · {quantity} {quantity === 1 ? "set" : "sets"}
+                <strong>{formatLkrPrice(selected.priceMinor * quantity)}</strong>
+              </p>
+            )}
+            <button
+              className="button button--primary"
+              disabled={!valid || !hydrated || loading || saving}
+              onClick={() => void confirm()}
               type="button"
             >
-              {variants.some((variant) => variant.isAvailable)
-                ? "Select your size"
-                : "Currently unavailable"}
-            </button>
-          )}
-          <button
-            className="button button--primary variant-picker__submit"
-            disabled={
-              !selectedVariant ||
-              !quantityIsValid ||
-              !hydrated ||
-              notice?.kind === "loading" ||
-              checkoutPending
-            }
-            onClick={() => addSelectedItem()}
-            type="button"
-          >
-            {!hydrated || notice?.kind === "loading" ? (
-              <LoaderCircle aria-hidden="true" className="icon-spin" size={18} />
-            ) : (
-              <ShoppingBag aria-hidden="true" size={18} />
-            )}
-            <span>
-              {!hydrated
-                ? "Preparing your bag…"
-                : notice?.kind === "loading"
-                  ? "Adding…"
+              {saving
+                ? "Checking availability…"
+                : intent === "buy"
+                  ? "Continue to checkout"
                   : "Add to bag"}
-            </span>
-          </button>
-          <button
-            className="button button--quiet variant-picker__buy-now"
-            disabled={
-              !selectedVariant ||
-              !quantityIsValid ||
-              !hydrated ||
-              notice?.kind === "loading" ||
-              checkoutPending
-            }
-            onClick={() => addSelectedItem(true)}
-            type="button"
-          >
-            {checkoutPending ? "Opening checkout…" : "Buy now"}
-          </button>
+            </button>
+          </footer>
         </div>
-      </div>
-      <p className="variant-picker__checkout-note">
-        Buy now adds your selection to your bag and opens checkout. You can review all items before
-        placing an order.
-      </p>
-      {notice ? (
-        <div
-          aria-live={notice.kind === "error" ? "assertive" : "polite"}
-          className={`product-action-toast product-action-toast--${notice.kind}`}
-          role={notice.kind === "error" ? "alert" : "status"}
-        >
-          {notice.kind === "success" ? (
-            <CheckCircle2 aria-hidden="true" size={20} />
-          ) : notice.kind === "error" ? (
-            <AlertCircle aria-hidden="true" size={20} />
-          ) : (
-            <LoaderCircle aria-hidden="true" className="icon-spin" size={20} />
-          )}
-          <p>{notice.message}</p>
-          {notice.kind !== "loading" ? <Link href="/cart">View bag</Link> : null}
-          <button
-            aria-label="Dismiss message"
-            onClick={() => {
-              if (awaitingAccountSync) setAwaitingAccountSync(false);
-              else setFeedback(null);
-            }}
-            type="button"
-          >
-            <X aria-hidden="true" size={17} />
-          </button>
-        </div>
-      ) : null}
+      </dialog>
     </section>
   );
 }

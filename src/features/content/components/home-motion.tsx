@@ -8,7 +8,7 @@ import styles from "./home-motion.module.css";
 gsap.registerPlugin(ScrollTrigger);
 export function HomeMotion({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const { pose, layer, allowed, ready, setSequenceVisible } = useCinematicScene();
+  const { pose, allowed, ready, setSequenceVisible } = useCinematicScene();
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -69,7 +69,6 @@ export function HomeMotion({ children }: { children: ReactNode }) {
         (mediaContext) => {
           const { desktop, motion } = mediaContext.conditions ?? {};
           Object.assign(pose.current, createCinematicPose(!desktop));
-          if (layer.current) gsap.set(layer.current, { opacity: 1 });
           if (!motion) return;
           gsap.fromTo(
             "[data-hero-word]",
@@ -88,7 +87,19 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             { y: 28, opacity: 0 },
             { y: 0, opacity: 1, duration: 1, stagger: 0.12, delay: 0.65, ease: "power3.out" },
           );
-          gsap.to(pose.current, {
+          // Complete the rotation while the sculpture is still visible above Collections.
+          const flight = gsap.timeline({
+            defaults: { duration: 1, ease: "none" },
+            scrollTrigger: {
+              trigger: hero,
+              start: "top top",
+              endTrigger: chapter,
+              end: "bottom 65%",
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          });
+          flight.to(pose.current, {
             x: 0,
             y: desktop ? -0.19 : -0.16,
             rotationX: 1.1,
@@ -98,10 +109,9 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             scale: desktop ? 0.64 : 0.72,
             light: 1,
             ease: "none",
-            scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 1 },
           });
-          gsap.to(pose.current, {
-            y: desktop ? -0.075 : -0.06,
+          flight.to(pose.current, {
+            y: desktop ? -0.075 : 0.12,
             scale: desktop ? 0.76 : 0.85,
             rotationY: 3.8,
             rotationX: 1.42,
@@ -110,27 +120,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             cameraZ: 5.8,
             ease: "none",
             immediateRender: false,
-            scrollTrigger: {
-              trigger: chapter,
-              start: "top top",
-              end: desktop ? "+=85%" : "+=35%",
-              pin: true,
-              pinSpacing: true,
-              scrub: 1,
-              invalidateOnRefresh: true,
-            },
           });
-          if (layer.current)
-            gsap.to(layer.current, {
-              opacity: 0,
-              ease: "none",
-              scrollTrigger: {
-                trigger: "#home-catalogue",
-                start: "top 75%",
-                end: "top 15%",
-                scrub: true,
-              },
-            });
           gsap.fromTo(
             "[data-chapter-title]",
             { y: 60, opacity: 0 },
@@ -146,76 +136,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
               },
             },
           );
-          el.querySelectorAll<HTMLElement>(
-            "section:not([data-cinematic-hero]):not([data-cinematic-chapter])",
-          ).forEach((section) => {
-            const heading = section.querySelector("h2");
-            if (heading)
-              gsap.fromTo(
-                heading,
-                { yPercent: 65, clipPath: "inset(0 0 100% 0)", opacity: 0 },
-                {
-                  yPercent: 0,
-                  clipPath: "inset(0 0 0% 0)",
-                  opacity: 1,
-                  duration: 1.15,
-                  ease: "power4.out",
-                  scrollTrigger: { trigger: heading, start: "top 92%", once: true },
-                },
-              );
-            const cards = Array.from(section.querySelectorAll("[data-cinematic-card]")).filter(
-              (card) => !card.closest("[data-rail-copy]"),
-            );
-            if (cards.length)
-              gsap.fromTo(
-                cards,
-                { y: desktop ? 65 : 32, opacity: 0 },
-                {
-                  y: 0,
-                  opacity: 1,
-                  clearProps: "transform,opacity",
-                  duration: 1.1,
-                  stagger: 0.12,
-                  ease: "power3.out",
-                  scrollTrigger: { trigger: section, start: "top 80%", once: true },
-                },
-              );
-          });
-          el.querySelectorAll<HTMLElement>("[data-cinematic-image]").forEach((image) => {
-            gsap.fromTo(
-              image,
-              { clipPath: "inset(12% 8% 12% 8% round 3rem)", scale: 0.94 },
-              {
-                clipPath: "inset(0% 0% 0% 0% round .5rem)",
-                scale: 1,
-                ease: "none",
-                scrollTrigger: { trigger: image, start: "top 90%", end: "center 55%", scrub: 0.8 },
-              },
-            );
-          });
-          el.querySelectorAll<HTMLElement>("[data-section-chapter]").forEach((section) => {
-            gsap.fromTo(
-              section,
-              { clipPath: "inset(8% 0 0 round 2rem 2rem 0 0)" },
-              {
-                clipPath: "inset(0% 0 0 round 0rem)",
-                ease: "none",
-                scrollTrigger: { trigger: section, start: "top 95%", end: "top 60%", scrub: 0.45 },
-              },
-            );
-          });
-          // Brief reading holds, including on phones; tall chapters stop at their end.
-          el.querySelectorAll<HTMLElement>("[data-section-chapter]").forEach((section) => {
-            ScrollTrigger.create({
-              trigger: section,
-              start: () =>
-                section.scrollHeight <= innerHeight - 108 ? "top 108px" : "bottom bottom",
-              end: () => "+=" + Math.round(innerHeight * (desktop ? 0.22 : 0.12)),
-              pin: true,
-              pinSpacing: true,
-              invalidateOnRefresh: true,
-            });
-          });
+          // Shopping sections stay in normal flow, with content visible immediately.
           gsap.to("[data-hero-copy]", {
             y: desktop ? -65 : -30,
             opacity: 0.2,
@@ -226,19 +147,10 @@ export function HomeMotion({ children }: { children: ReactNode }) {
             gsap.fromTo(
               art,
               {
-                y: desktop ? 70 : 35,
-                rotationX: desktop ? 9 : 5,
-                rotationY: desktop ? -6 : -3,
-                scale: 0.93,
-                opacity: 0.65,
-                transformPerspective: 1400,
+                y: 12,
               },
               {
-                y: desktop ? -25 : -10,
-                rotationX: 0,
-                rotationY: 0,
-                scale: 1,
-                opacity: 1,
+                y: -12,
                 ease: "none",
                 scrollTrigger: {
                   trigger: art,
@@ -260,11 +172,14 @@ export function HomeMotion({ children }: { children: ReactNode }) {
               scrollTrigger: { trigger: chapter, start: "top 90%", end: "top 35%", scrub: 0.5 },
             },
           );
-          const refresh = () => ScrollTrigger.refresh();
-          void document.fonts.ready.then(refresh);
-          const images = Array.from(el.querySelectorAll("img"));
-          images.forEach((img) => img.addEventListener("load", refresh, { once: true }));
-          return () => images.forEach((img) => img.removeEventListener("load", refresh));
+          // Images reserve their dimensions; a late download does not require a layout refresh.
+          let disposed = false;
+          void document.fonts.ready.then(() => {
+            if (!disposed) ScrollTrigger.refresh(true);
+          });
+          return () => {
+            disposed = true;
+          };
         },
       );
     }, el);
@@ -279,7 +194,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
       document.body.style.removeProperty("--home-nav-surface");
       document.body.style.removeProperty("--home-nav-ink");
     };
-  }, [layer, pose, setSequenceVisible]);
+  }, [pose, setSequenceVisible]);
   useLayoutEffect(() => {
     if (!ready || !allowed) return;
     const context = gsap.context(() => {

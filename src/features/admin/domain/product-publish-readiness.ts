@@ -2,7 +2,7 @@ export type ProductPublishReadinessInput = Readonly<{
   title: string | null;
   careInstructions: string | null;
   setCount: number;
-  deliveryFeeMinor: number | null;
+  averageSetWeightGrams: number | null;
   variants: readonly Readonly<{ is_active: boolean }>[];
   media: readonly Readonly<{ media_type: string; status: string }>[];
 }>;
@@ -12,8 +12,8 @@ export function getProductPublishBlockers(input: ProductPublishReadinessInput): 
 
   if (!input.title?.trim()) blockers.push("Enter a product name.");
   if (!input.careInstructions?.trim()) blockers.push("Add care instructions.");
-  if (input.deliveryFeeMinor === null) {
-    blockers.push("Enter a delivery fee. Use 0 only when delivery is free.");
+  if (!input.averageSetWeightGrams) {
+    blockers.push("Enter the average weight of one complete set in grams.");
   }
   if (input.setCount < 2) blockers.push("Include at least 2 bangles in each set.");
   if (!input.variants.some((variant) => variant.is_active)) {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { adminOrderResultHref } from "../domain/order-workflow";
 import { requireStaff } from "./access";
 import { logAdminActionFailure } from "./action-logger";
 import { formText, lkrToMinor, validUuid } from "./form-values";
@@ -17,56 +18,78 @@ const ORDER_STATUSES = [
 
 export async function transitionOrderStatus(formData: FormData): Promise<never> {
   const orderId = formText(formData, "order_id", 36);
+  const expectedStatus = formText(formData, "expected_status", 32);
   const submittedStatus = formText(formData, "next_status", 32);
   const nextStatus = ORDER_STATUSES.find((status) => status === submittedStatus);
   const reason = formText(formData, "reason", 500);
-  if (!validUuid(orderId) || !nextStatus || !reason) {
-    redirect("/admin/orders?error=invalid");
+  if (!validUuid(orderId) || !expectedStatus || !nextStatus || !reason) {
+    redirect(adminOrderResultHref(formData, "error", "invalid"));
   }
 
   const { supabase } = await requireStaff();
-  const { error } = await supabase.rpc("transition_order", {
+  const { error } = await supabase.rpc("advance_admin_order", {
+    p_expected_status: expectedStatus,
     p_order_id: orderId,
     p_next_status: nextStatus,
     p_reason: reason,
   });
   if (error) {
     logAdminActionFailure("transitionOrderStatus", "orders", error.code);
-    redirect("/admin/orders?error=transition");
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code)
+          ? "database_update"
+          : error.code === "40001"
+            ? "stale"
+            : "transition",
+      ),
+    );
   }
-  revalidatePath("/admin");
-  revalidatePath("/admin/orders");
-  revalidatePath("/account/orders");
-  revalidatePath("/account");
-  revalidatePath("/order/[reference]", "page");
-  redirect("/admin/orders?saved=1");
+  revalidateOrderViews();
+  redirect(adminOrderResultHref(formData, "saved", "1"));
 }
 
 export async function setOrderDeliveryFee(formData: FormData): Promise<never> {
   const orderId = formText(formData, "order_id", 36);
   const feeMinor = lkrToMinor(formText(formData, "delivery_fee", 14));
   const reason = formText(formData, "reason", 500);
-  if (!validUuid(orderId) || feeMinor === null || !reason) redirect("/admin/orders?error=invalid");
+  if (!validUuid(orderId) || feeMinor === null || !reason)
+    redirect(adminOrderResultHref(formData, "error", "invalid"));
 
   const { supabase } = await requireStaff();
-  const { error } = await supabase.rpc("set_order_delivery_fee", {
-    p_order_id: orderId,
-    p_delivery_fee_minor: feeMinor,
-    p_reason: reason,
-  });
+  const { error } = await supabase.rpc(
+    formData.get("district_order") === "1"
+      ? "set_order_delivery_surcharge"
+      : "set_order_delivery_fee",
+    {
+      p_order_id: orderId,
+      ...(formData.get("district_order") === "1"
+        ? { p_extra_minor: feeMinor }
+        : { p_delivery_fee_minor: feeMinor }),
+      p_reason: reason,
+    },
+  );
   if (error) {
     logAdminActionFailure("setOrderDeliveryFee", "orders", error.code);
-    redirect("/admin/orders?error=delivery");
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "delivery",
+      ),
+    );
   }
   revalidatePath("/admin/orders");
   revalidatePath("/account/orders");
-  redirect("/admin/orders?saved=1");
+  redirect(adminOrderResultHref(formData, "saved", "1"));
 }
 
 export async function markOrderDeliveryFailed(formData: FormData): Promise<never> {
   const orderId = formText(formData, "order_id", 36);
   const reason = formText(formData, "reason", 500);
-  if (!validUuid(orderId) || !reason) redirect("/admin/orders?error=invalid");
+  if (!validUuid(orderId) || !reason) redirect(adminOrderResultHref(formData, "error", "invalid"));
   const { supabase } = await requireStaff();
   const { error } = await supabase.rpc("mark_order_delivery_failed", {
     p_order_id: orderId,
@@ -74,10 +97,16 @@ export async function markOrderDeliveryFailed(formData: FormData): Promise<never
   });
   if (error) {
     logAdminActionFailure("markOrderDeliveryFailed", "orders", error.code);
-    redirect("/admin/orders?error=delivery_failed");
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "delivery_failed",
+      ),
+    );
   }
   revalidateOrderViews();
-  redirect("/admin/orders?saved=delivery_failed");
+  redirect(adminOrderResultHref(formData, "saved", "delivery_failed"));
 }
 
 export async function recordOrderPayment(formData: FormData): Promise<never> {
@@ -85,7 +114,7 @@ export async function recordOrderPayment(formData: FormData): Promise<never> {
   const amountMinor = lkrToMinor(formText(formData, "amount_lkr", 14));
   const reference = formText(formData, "reference", 200);
   if (!validUuid(orderId) || amountMinor === null || !reference) {
-    redirect("/admin/orders?error=invalid");
+    redirect(adminOrderResultHref(formData, "error", "invalid"));
   }
   const { supabase } = await requireStaff();
   const { error } = await supabase.rpc("record_order_payment", {
@@ -95,10 +124,16 @@ export async function recordOrderPayment(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("recordOrderPayment", "orders", error.code);
-    redirect("/admin/orders?error=payment");
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "payment",
+      ),
+    );
   }
   revalidateOrderViews();
-  redirect("/admin/orders?saved=payment");
+  redirect(adminOrderResultHref(formData, "saved", "payment"));
 }
 
 export async function recordOrderRefund(formData: FormData): Promise<never> {
@@ -106,7 +141,7 @@ export async function recordOrderRefund(formData: FormData): Promise<never> {
   const amountMinor = lkrToMinor(formText(formData, "amount_lkr", 14));
   const note = formText(formData, "note", 500);
   if (!validUuid(orderId) || amountMinor === null || !note) {
-    redirect("/admin/orders?error=invalid");
+    redirect(adminOrderResultHref(formData, "error", "invalid"));
   }
   const { supabase } = await requireStaff(["owner"]);
   const { error } = await supabase.rpc("record_order_refund", {
@@ -116,10 +151,16 @@ export async function recordOrderRefund(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("recordOrderRefund", "orders", error.code);
-    redirect("/admin/orders?error=refund");
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "refund",
+      ),
+    );
   }
   revalidateOrderViews();
-  redirect("/admin/orders?saved=refund");
+  redirect(adminOrderResultHref(formData, "saved", "refund"));
 }
 
 export async function inspectReturn(formData: FormData): Promise<never> {
@@ -143,7 +184,7 @@ export async function inspectReturn(formData: FormData): Promise<never> {
     !reason ||
     sellable + damaged + missing < 1
   )
-    redirect("/admin/orders?error=inspection");
+    redirect(adminOrderResultHref(formData, "error", "inspection"));
 
   const { supabase } = await requireStaff();
   const { error } = await supabase.rpc("record_return_inspection", {
@@ -156,10 +197,16 @@ export async function inspectReturn(formData: FormData): Promise<never> {
   });
   if (error) {
     logAdminActionFailure("inspectReturn", "return_inspections", error.code);
-    redirect("/admin/orders?error=inspection");
+    redirect(
+      adminOrderResultHref(
+        formData,
+        "error",
+        missingDatabaseFunction(error.code) ? "database_update" : "inspection",
+      ),
+    );
   }
   revalidateOrderViews();
-  redirect("/admin/orders?saved=inspection");
+  redirect(adminOrderResultHref(formData, "saved", "inspection"));
 }
 
 function revalidateOrderViews(): void {
@@ -167,4 +214,13 @@ function revalidateOrderViews(): void {
   revalidatePath("/admin/orders");
   revalidatePath("/admin/inventory");
   revalidatePath("/account/orders");
+  revalidatePath("/account");
+  revalidatePath("/order/[reference]", "page");
+  revalidatePath("/shop");
+  revalidatePath("/products/[slug]", "page");
+  revalidatePath("/");
+}
+
+function missingDatabaseFunction(code: string | null | undefined): boolean {
+  return code === "PGRST202" || code === "42883";
 }

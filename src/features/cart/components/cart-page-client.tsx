@@ -39,7 +39,7 @@ export function CartPageClient() {
         return (await response.json()) as CartQuote;
       })
       .then((nextQuote) => {
-        setQuoteState({ key: itemsKey, quote: nextQuote });
+        if (!controller.signal.aborted) setQuoteState({ key: itemsKey, quote: nextQuote });
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -215,17 +215,25 @@ export function CartPageClient() {
           <strong>{quote ? formatLkrPrice(quote.subtotal_minor) : "Refreshing…"}</strong>
         </div>
         <div className="cart-summary__line">
-          <span>Delivery</span>
+          <span>Delivery{quote?.district_name ? ` to ${quote.district_name}` : ""}</span>
           <strong>
             {quote?.delivery_fee_configured === false
-              ? "Not configured"
-              : quote?.delivery_fee_minor === undefined
+              ? quote.weight_configured === false
+                ? "Contact us for delivery"
+                : "Choose address at checkout"
+              : quote?.delivery_fee_minor == null
                 ? "Refreshing…"
                 : quote.delivery_fee_minor === 0
                   ? "Free"
                   : formatLkrPrice(quote.delivery_fee_minor)}
           </strong>
         </div>
+        {quote?.cod_fee_minor != null && quote.cod_fee_minor > 0 && (
+          <div className="cart-summary__line">
+            <span>COD fee</span>
+            <strong>{formatLkrPrice(quote.cod_fee_minor)}</strong>
+          </div>
+        )}
         {quote?.discount_minor ? (
           <div className="cart-summary__line">
             <span>{quote.offer_name ?? "Offer"}</span>
@@ -234,9 +242,7 @@ export function CartPageClient() {
         ) : null}
         <div className="cart-summary__line cart-summary__line--total">
           <span>Estimated total</span>
-          <strong>
-            {quote?.total_minor === undefined ? "—" : formatLkrPrice(quote.total_minor)}
-          </strong>
+          <strong>{quote?.total_minor == null ? "—" : formatLkrPrice(quote.total_minor)}</strong>
         </div>
         <p className="cart-summary__note">
           Adding items does not reserve stock. Staff confirm availability and delivery before

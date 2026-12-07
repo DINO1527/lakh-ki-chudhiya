@@ -1,93 +1,61 @@
+import Link from "next/link";
 import {
   AdminNotice,
   AdminPageHeader,
   AdminSectionHeading,
 } from "@/features/admin/components/admin-ui";
-import { AdminSubmitButton } from "@/features/admin/components/admin-submit-button";
+import { PaymentSettingsForm } from "@/features/admin/components/payment-settings-form";
 import { requireStaff } from "@/features/admin/server/access";
 import { logAdminQueryFailure } from "@/features/admin/server/action-logger";
-import { saveCommerceSettings } from "@/features/admin/server/commerce-actions";
-
-export default async function CommerceSettingsPage({
-  searchParams,
-}: Readonly<{ searchParams: Promise<Record<string, string | string[] | undefined>> }>) {
-  const [{ supabase }, params] = await Promise.all([requireStaff(["owner"]), searchParams]);
+import { getPayHereConfig } from "@/features/payments/server/payhere";
+export default async function CommerceSettingsPage() {
+  const { supabase } = await requireStaff(["owner"]);
   const { data, error } = await supabase
     .from("store_settings")
-    .select("singleton, cod_enabled, whatsapp_number, updated_at")
+    .select(
+      "singleton, cod_enabled, card_enabled, cod_max_total_minor, whatsapp_number, updated_at",
+    )
     .eq("singleton", true)
     .maybeSingle();
-  if (error) logAdminQueryFailure("loadCommerceSettings", "store_settings", error.code);
-  const notice = Array.isArray(params.saved) ? params.saved[0] : params.saved;
-  const errorCode = Array.isArray(params.error) ? params.error[0] : params.error;
-
+  if (error) logAdminQueryFailure("loadPaymentSettings", "store_settings", error.code);
+  const config = getPayHereConfig();
   return (
     <>
-      <AdminPageHeader eyebrow="Store setup" title="Checkout settings" />
-      {notice ? <AdminNotice tone="success">Commerce settings saved.</AdminNotice> : null}
-      {errorCode ? (
+      <AdminPageHeader eyebrow="Store setup" title="Checkout & payments" />
+      {!data || error ? (
         <AdminNotice tone="error">
-          {errorCode === "phone_required"
-            ? "Add the verified WhatsApp number before enabling COD."
-            : "Settings could not be saved. Check the phone format and try again."}
+          Checkout settings could not be loaded. The latest database migration may be required.{" "}
+          <Link href="/admin/settings/commerce">Reload settings</Link>
         </AdminNotice>
-      ) : null}
-      {error ? (
-        <AdminNotice tone="error">Commerce settings could not be loaded.</AdminNotice>
-      ) : null}
-
-      {data ? (
+      ) : (
         <section
-          aria-labelledby="commerce-contact-heading"
+          aria-labelledby="payment-settings-heading"
           className="admin-panel admin-panel--narrow"
         >
           <AdminSectionHeading
-            eyebrow="Order contact and payment"
-            id="commerce-contact-heading"
-            title="Customer checkout"
+            eyebrow="Payment methods"
+            id="payment-settings-heading"
+            title="Card & cash on delivery"
           />
-          <form action={saveCommerceSettings} className="admin-form">
-            <label className="admin-field">
-              <span>Verified WhatsApp number</span>
-              <input
-                autoComplete="off"
-                defaultValue={data.whatsapp_number ?? ""}
-                inputMode="tel"
-                maxLength={32}
-                minLength={8}
-                name="whatsapp_number"
-                pattern="[+]?[0-9 ()-]{8,32}"
-                placeholder="94771234567"
-                type="tel"
-              />
-              <small>
-                Country code then digits only, without “+”, spaces or dashes. Customers choose when
-                to open WhatsApp.
-              </small>
-            </label>
-            <label className="admin-checkbox">
-              <input defaultChecked={data.cod_enabled} name="cod_enabled" type="checkbox" />
-              <span>
-                Allow cash on delivery (COD) at checkout
-                <small>
-                  COD is available only when this setting, the verified WhatsApp number and every
-                  product in the order allow it.
-                </small>
-              </span>
-            </label>
-            <AdminSubmitButton>Save checkout settings</AdminSubmitButton>
-          </form>
-
+          <p>
+            Card gateway:{" "}
+            {config
+              ? config.mode + " deployment gate configured"
+              : "unavailable · setup and verification required"}
+            . No payment secrets are stored in this form.
+          </p>
+          <PaymentSettingsForm settings={data} cardReady={Boolean(config)} />
           <div className="admin-readonly-setting">
-            <strong>Online payment</strong>
+            <strong>Payment operations</strong>
             <p>
-              Unavailable until a real provider is integrated, its credentials are secured, and
-              sandbox verification passes. This app does not take online payments or mark orders
-              paid automatically.
+              Review saved payment states and gateway references in Orders. Pending or disputed
+              attempts need provider reconciliation before another charge or order cancellation.
+              Refunds must be completed with the provider before the owner records them here.
             </p>
+            <Link href="/admin/orders">Manage orders & payments</Link>
           </div>
         </section>
-      ) : null}
+      )}
     </>
   );
 }
