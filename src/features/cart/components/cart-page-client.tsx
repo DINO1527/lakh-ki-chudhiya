@@ -218,7 +218,9 @@ export function CartPageClient() {
           <span>Delivery{quote?.district_name ? ` to ${quote.district_name}` : ""}</span>
           <strong>
             {quote?.delivery_fee_configured === false
-              ? "Choose address at checkout"
+              ? quote.weight_configured === false
+                ? "Contact us for delivery"
+                : "Choose address at checkout"
               : quote?.delivery_fee_minor == null
                 ? "Refreshing…"
                 : quote.delivery_fee_minor === 0
