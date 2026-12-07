@@ -130,7 +130,8 @@ export default async function AdminOrdersPage({
                         {order.customer_email ? ` · ${order.customer_email}` : ""}
                       </p>
                       <p>
-                        {order.delivery_address}, {order.delivery_city}
+                        {order.delivery_address}, {order.delivery_city}{" "}
+                        {order.district_name_snapshot}
                         {order.delivery_postal_code ? ` ${order.delivery_postal_code}` : ""}
                       </p>
                       {order.delivery_note && <p>Note: {order.delivery_note}</p>}
@@ -266,7 +267,11 @@ export default async function AdminOrdersPage({
                       order.status,
                     ) && (
                       <AdminDialog
-                        description="Enter the confirmed delivery amount and note how it was agreed."
+                        description={
+                          order.base_delivery_fee_minor !== null
+                            ? "Confirm any extra charge for this shipment."
+                            : "Set the agreed delivery charge."
+                        }
                         eyebrow="Order action"
                         title={`Set delivery · ${order.reference}`}
                         triggerLabel="Delivery fee"
@@ -278,12 +283,23 @@ export default async function AdminOrdersPage({
                           <input name="order_id" type="hidden" value={order.id} />
                           <AdminOrderReturnFields />
                           <label>
-                            Delivery fee (LKR)
+                            {order.base_delivery_fee_minor !== null
+                              ? "Additional delivery fee (LKR)"
+                              : "Delivery fee (LKR)"}
                             <input
                               defaultValue={
-                                order.delivery_fee_minor === null
-                                  ? ""
-                                  : (order.delivery_fee_minor / 100).toFixed(2)
+                                order.base_delivery_fee_minor !== null
+                                  ? (
+                                      Math.max(
+                                        0,
+                                        (order.delivery_fee_minor ?? 0) -
+                                          order.base_delivery_fee_minor -
+                                          order.cod_fee_minor,
+                                      ) / 100
+                                    ).toFixed(2)
+                                  : order.delivery_fee_minor === null
+                                    ? ""
+                                    : (order.delivery_fee_minor / 100).toFixed(2)
                               }
                               inputMode="decimal"
                               maxLength={14}
@@ -304,7 +320,22 @@ export default async function AdminOrdersPage({
                               required
                             />
                           </label>
-                          <AdminSubmitButton>Save delivery fee</AdminSubmitButton>
+                          <input
+                            type="hidden"
+                            name="district_order"
+                            value={order.base_delivery_fee_minor !== null ? "1" : "0"}
+                          />
+                          {order.base_delivery_fee_minor !== null && (
+                            <p>
+                              Base delivery {formatLkrPrice(order.base_delivery_fee_minor)} · COD{" "}
+                              {formatLkrPrice(order.cod_fee_minor)} · Weight{" "}
+                              {order.shipment_weight_grams} g. Enter only the additional delivery
+                              fee above. Save zero to confirm no extra charge.
+                            </p>
+                          )}
+                          <AdminSubmitButton>
+                            Save delivery fee / finish weight review
+                          </AdminSubmitButton>
                         </form>
                       </AdminDialog>
                     )}

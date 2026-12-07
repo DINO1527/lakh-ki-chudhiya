@@ -14,7 +14,7 @@ export async function getAdminOrders({
   let query = supabase
     .from("orders")
     .select(
-      "id, reference, customer_id, customer_name, customer_email, customer_phone, delivery_address, delivery_city, delivery_postal_code, delivery_note, subtotal_minor, discount_minor, delivery_fee_minor, total_minor, status, payment_status, payment_method, offer_name_snapshot, offer_discount_basis_points, payment_refunded_at, created_at",
+      "id, reference, customer_id, customer_name, customer_email, customer_phone, delivery_address, district_name_snapshot, shipment_weight_grams, base_delivery_fee_minor, cod_fee_minor, additional_delivery_review, delivery_city, delivery_postal_code, delivery_note, subtotal_minor, discount_minor, delivery_fee_minor, total_minor, status, payment_status, payment_method, offer_name_snapshot, offer_discount_basis_points, payment_refunded_at, created_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })

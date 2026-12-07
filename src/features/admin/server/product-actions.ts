@@ -21,8 +21,7 @@ export async function createProduct(formData: FormData): Promise<never> {
   const material = formText(formData, "material", 160);
   const careInstructions = formText(formData, "care_instructions", 2_000);
   const setCount = positiveInteger(formText(formData, "set_count", 8), 32);
-  const deliveryFeeMinor = parseOptionalDeliveryFee(formData);
-  const codEnabled = formData.get("cod_enabled") === "on";
+  const weight = positiveInteger(formText(formData, "average_set_weight_grams", 12), 1000000);
   if (
     !title ||
     !slug ||
@@ -31,7 +30,7 @@ export async function createProduct(formData: FormData): Promise<never> {
     careInstructions === null ||
     !setCount ||
     setCount < 2 ||
-    deliveryFeeMinor === undefined
+    !weight
   ) {
     redirect("/admin/products/new?error=invalid");
   }
@@ -61,8 +60,8 @@ export async function createProduct(formData: FormData): Promise<never> {
       material,
       care_instructions: careInstructions,
       set_count: setCount,
-      delivery_fee_minor: deliveryFeeMinor,
-      cod_enabled: codEnabled,
+      delivery_fee_minor: 0,
+      average_set_weight_grams: weight,
       sort_order: sortOrder,
     })
     .select("id")
@@ -108,8 +107,7 @@ async function saveProductDetails(
   const careInstructions = formText(formData, "care_instructions", 2_000);
   const setCount = positiveInteger(formText(formData, "set_count", 8), 32);
   const sortOrder = integer(formText(formData, "sort_order", 12));
-  const deliveryFeeMinor = parseOptionalDeliveryFee(formData);
-  const codEnabled = formData.get("cod_enabled") === "on";
+  const weight = positiveInteger(formText(formData, "average_set_weight_grams", 12), 1000000);
   const reviewsEnabled = formData.get("reviews_enabled") === "on";
   if (
     typeof productId !== "string" ||
@@ -124,7 +122,7 @@ async function saveProductDetails(
     sortOrder === null ||
     sortOrder < 0 ||
     sortOrder > 100_000 ||
-    deliveryFeeMinor === undefined
+    !weight
   ) {
     if (typeof productId === "string" && UUID_PATTERN.test(productId)) {
       redirectToProductEditor(productId, currentSection, "error=invalid");
@@ -142,7 +140,7 @@ async function saveProductDetails(
     logAdminActionFailure("readProductForSave", "products", readError?.code);
     redirectToProductEditor(productId, currentSection, "error=save");
   }
-  const { error } = await supabase.rpc("save_product_details", {
+  const { error } = await supabase.rpc("save_product_shipping_details", {
     p_product_id: productId,
     p_title: title,
     p_slug: slug,
@@ -150,8 +148,7 @@ async function saveProductDetails(
     p_material: material,
     p_care_instructions: careInstructions,
     p_set_count: setCount,
-    p_delivery_fee_minor: deliveryFeeMinor,
-    p_cod_enabled: codEnabled,
+    p_average_set_weight_grams: weight,
     p_reviews_enabled: reviewsEnabled,
     p_sort_order: currentProduct.sort_order === sortOrder ? null : sortOrder,
   });
@@ -611,12 +608,4 @@ function buildProductListLocation(
   }
   query.set(resultKey, result);
   return `/admin/products?${query.toString()}`;
-}
-
-function parseOptionalDeliveryFee(formData: FormData): number | null | undefined {
-  const value = formText(formData, "delivery_fee_lkr", 12);
-  if (value === null) return undefined;
-  if (value === "") return null;
-  const minor = lkrToMinor(value);
-  return minor === null ? undefined : minor;
 }

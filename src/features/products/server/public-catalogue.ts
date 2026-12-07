@@ -23,7 +23,6 @@ type ProductRow = Pick<
   | "material"
   | "care_instructions"
   | "set_count"
-  | "delivery_fee_minor"
   | "sort_order"
   | "reviews_enabled"
 > & { published_at?: string | null };
@@ -96,7 +95,7 @@ const PUBLIC_MEDIA_QUERY_LIMIT = 5_000;
 const PRODUCT_IMAGES_PER_PRODUCT = 20;
 const COLLECTION_IMAGES_PER_COLLECTION = 20;
 const PRODUCT_SELECT =
-  "id, slug, title, description, material, care_instructions, set_count, delivery_fee_minor, sort_order, reviews_enabled";
+  "id, slug, title, description, material, care_instructions, set_count, sort_order, reviews_enabled";
 const LATEST_PRODUCTS_LIMIT = 12;
 
 const COLLECTION_SELECT = "id, slug, name, description, sort_order";
@@ -667,7 +666,6 @@ async function loadPublicProducts(
         material: row.material,
         careInstructions: row.care_instructions,
         setCount: row.set_count,
-        deliveryFeeMinor: row.delivery_fee_minor,
         reviewsEnabled: row.reviews_enabled,
         averageRating: Number(summary?.average_rating ?? 0),
         reviewCount: Number(summary?.review_count ?? 0),

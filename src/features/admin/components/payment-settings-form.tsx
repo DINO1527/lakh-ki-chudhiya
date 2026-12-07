@@ -30,7 +30,7 @@ export function PaymentSettingsForm({
           <span>
             Cash on delivery
             <small>
-              Requires COD eligibility for every product in the order. WhatsApp is optional.
+              Requires COD availability for the delivery district. WhatsApp is optional.
             </small>
           </span>
         </label>

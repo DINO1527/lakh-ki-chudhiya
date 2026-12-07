@@ -57,3 +57,9 @@ Homepage hero copy is editable and can be saved as draft, published or archived.
 ## December 2026 workflow update
 
 See [ADMIN_EXPERIENCE.md](ADMIN_EXPERIENCE.md) for Add/Remove inventory controls, retry receipts, atomic dispatch shortcuts, return classification, admin loading boundaries and the shared Lottie feedback library. New stock/order RPC migrations require approved UAT application before these controls can save. Confirmation reserves available stock; dispatch consumes it; a sellable return inspection restores it. Delivery and payment are still explicit separate operations.
+
+## District delivery setup (2026-12-07)
+
+Open /admin/delivery as owner. For each supported district enter actual courier base fee, included packed grams and COD availability; COD service fee is optional and zero means included. Enable only configured districts. Enter average packed weight for ONE COMPLETE SET on each product. Products without weights and unconfigured districts cannot checkout. Store-wide COD must also be enabled in Checkout settings.
+
+For an overweight order, open Orders → Delivery fee. The input is ADDITIONAL delivery only; base/COD/grams are shown separately. Save the actual extra fee or zero with a reason before confirming. Paid/pending card charges cannot change. Customers manage saved district addresses in Account → Profile; checkout offers saved/new selection. See DISTRICT_DELIVERY.md for checks and remaining browser acceptance.

@@ -1,5 +1,7 @@
 # Lakh Ki Chudhiya — Agent Development Specification
 
+Owner delivery amendment (2026-12-07): delivery is priced once per order from the selected Sri Lankan district. Each district configures its base fee, included shipment weight and COD availability/service fee. Products store average weight in grams per complete sellable set; product delivery/COD controls are retired. Above the district allowance, staff review and record any additional fee before confirmation/payment. Account and Checkout share a private address book with district selection. Historical order totals stay unchanged. See docs/DISTRICT_DELIVERY.md (or DISTRICT_DELIVERY.md from docs).
+
 **Version:** 1.1 | **Date:** 2026-11-18 | **Status:** Initial implementation brief  
 **Target:** Codex or compatible repository coding agent  
 **Product:** Single-store e-commerce platform for handcrafted lac bangles  
